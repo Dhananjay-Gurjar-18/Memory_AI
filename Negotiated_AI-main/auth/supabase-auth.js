@@ -64,7 +64,7 @@ function switchAuthMode(mode) {
   const titles = {
     signin: ['Welcome back', 'Sign in to your Memory account'],
     signup: ['Create account', 'Start keeping AI memory in the open'],
-    magic: ['OTP or Magic link', 'Sign in with a one-time code or email link'],
+    magic: ['Magic link', 'Passwordless sign-in via email'],
     reset: ['Reset password', 'Enter your email to receive a recovery link'],
   };
   const [heading, sub] = titles[mode] || titles.signin;
@@ -210,32 +210,6 @@ async function handleSignUp(event) {
   }
 }
 
-function showOtpEntryStep() {
-  const email = document.getElementById('magic-email')?.value.trim();
-  if (!email) {
-    showAuthFeedback('error', 'Enter your email address first.');
-    return;
-  }
-  const emailStep = document.getElementById('magic-email-step');
-  const otpStep = document.getElementById('magic-otp-step');
-  if (emailStep) emailStep.style.display = 'none';
-  if (otpStep) {
-    otpStep.style.display = 'block';
-    otpStep.classList.remove('auth-panel-anim');
-    void otpStep.offsetWidth;
-    otpStep.classList.add('auth-panel-anim');
-  }
-  document.getElementById('magic-otp-code')?.focus();
-}
-
-function resetOtpStep() {
-  clearAuthFeedback();
-  const emailStep = document.getElementById('magic-email-step');
-  const otpStep = document.getElementById('magic-otp-step');
-  if (otpStep) otpStep.style.display = 'none';
-  if (emailStep) emailStep.style.display = 'block';
-}
-
 function parseUrlAuthFeedback() {
   const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
   const queryParams = new URLSearchParams(window.location.search);
@@ -255,15 +229,6 @@ function parseUrlAuthFeedback() {
   return { error: null, hasCallbackTokens };
 }
 
-function handleMagicPanelSubmit(event) {
-  if (event) event.preventDefault();
-  const otpStep = document.getElementById('magic-otp-step');
-  if (otpStep && otpStep.style.display !== 'none') {
-    return handleVerifyOtp();
-  }
-  return handleMagicLink(event);
-}
-
 async function handleMagicLink(event) {
   if (event) event.preventDefault();
   clearAuthFeedback();
@@ -278,8 +243,7 @@ async function handleMagicLink(event) {
   if (!client) return;
 
   const redirectTo = getRedirectUrl();
-  setLoading('magic-submit-btn', true, 'Sending...', 'Send OTP / Magic link');
-  setLoading('resend-otp-btn', true, 'Sending...', 'Resend code');
+  setLoading('magic-submit-btn', true, 'Sending link...', 'Send magic link');
   try {
     const { error } = await client.auth.signInWithOtp({
       email,
@@ -290,52 +254,16 @@ async function handleMagicLink(event) {
     });
     if (error) {
       const msg = /rate limit/i.test(error.message)
-        ? 'Email rate limit reached on Supabase default SMTP. Wait a bit or connect Custom SMTP in Supabase.'
+        ? 'Email rate limit reached on Supabase default SMTP. Wait a bit before requesting another link.'
         : error.message;
       showAuthFeedback('error', msg);
       return;
     }
-    showOtpEntryStep();
-    showAuthFeedback('success', `Sent to ${email}. Enter the OTP code from your email or click the Magic Link.`);
+    showAuthFeedback('success', `Magic link sent to ${email}. Open your email and click "Sign in" to continue.`);
   } catch (err) {
-    showAuthFeedback('error', err.message || 'Could not send OTP / magic link.');
+    showAuthFeedback('error', err.message || 'Could not send magic link.');
   } finally {
-    setLoading('magic-submit-btn', false, 'Sending...', 'Send OTP / Magic link');
-    setLoading('resend-otp-btn', false, 'Sending...', 'Resend code');
-  }
-}
-
-async function handleVerifyOtp() {
-  clearAuthFeedback();
-
-  const email = document.getElementById('magic-email')?.value.trim();
-  const token = (document.getElementById('magic-otp-code')?.value || '').replace(/\s+/g, '').trim();
-  if (!email || !token) {
-    showAuthFeedback('error', 'Enter both your email and the OTP code.');
-    return;
-  }
-
-  const client = requireConfiguredClient();
-  if (!client) return;
-
-  setLoading('verify-otp-btn', true, 'Verifying OTP...', 'Verify OTP & Sign in');
-  try {
-    const { data, error } = await client.auth.verifyOtp({
-      email,
-      token,
-      type: 'email',
-    });
-    if (error) {
-      showAuthFeedback('error', error.message);
-      return;
-    }
-    if (data?.session) {
-      renderAuthenticatedSession(data.session);
-    }
-  } catch (err) {
-    showAuthFeedback('error', err.message || 'Invalid or expired OTP code.');
-  } finally {
-    setLoading('verify-otp-btn', false, 'Verifying OTP...', 'Verify OTP & Sign in');
+    setLoading('magic-submit-btn', false, 'Sending link...', 'Send magic link');
   }
 }
 
@@ -369,19 +297,47 @@ async function handleResetPassword(event) {
   }
 }
 
-async function handleOAuthLogin(provider) {
+async function handleOAuthLogin(provider = 'google') {
   clearAuthFeedback();
   const client = requireConfiguredClient();
   if (!client) return;
 
+  const oauthBtn = document.getElementById('google-oauth-btn');
+  const oauthLabel = document.getElementById('google-oauth-label');
+  if (oauthBtn) {
+    oauthBtn.disabled = true;
+    oauthBtn.style.opacity = '0.72';
+  }
+  if (oauthLabel) oauthLabel.textContent = 'Connecting to Google...';
+
   try {
-    const { error } = await client.auth.signInWithOAuth({
+    const options = { redirectTo: getRedirectUrl() };
+    if (provider === 'google') {
+      options.queryParams = { prompt: 'select_account' };
+    }
+    const { data, error } = await client.auth.signInWithOAuth({
       provider,
-      options: { redirectTo: getRedirectUrl() },
+      options,
     });
-    if (error) showAuthFeedback('error', error.message);
+    if (error) {
+      showAuthFeedback('error', error.message);
+      if (oauthBtn) {
+        oauthBtn.disabled = false;
+        oauthBtn.style.opacity = '1';
+      }
+      if (oauthLabel) oauthLabel.textContent = 'Continue with Google';
+      return;
+    }
+    if (data?.url) {
+      window.location.assign(data.url);
+    }
   } catch (err) {
     showAuthFeedback('error', err.message || `Failed to start ${provider} sign in.`);
+    if (oauthBtn) {
+      oauthBtn.disabled = false;
+      oauthBtn.style.opacity = '1';
+    }
+    if (oauthLabel) oauthLabel.textContent = 'Continue with Google';
   }
 }
 
@@ -445,11 +401,7 @@ Object.assign(window, {
   switchAuthMode,
   handleSignIn,
   handleSignUp,
-  handleMagicPanelSubmit,
   handleMagicLink,
-  handleVerifyOtp,
-  showOtpEntryStep,
-  resetOtpStep,
   handleResetPassword,
   handleOAuthLogin,
   handleSignOut,

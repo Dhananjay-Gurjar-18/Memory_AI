@@ -5,7 +5,7 @@
  * inside module scope. Exposes only minimal, frozen auth operations.
  */
 
-import { createPrivateSupabaseClient } from './supabase-config.js';
+import { createPrivateSupabaseClient, getRedirectUrl } from './supabase-config.js';
 
 let _client = null;
 
@@ -36,6 +36,22 @@ window.SupabaseAuthBridge = Object.freeze({
     const { data, error } = await client.auth.signInWithPassword({ email, password });
     if (error) return { session: null, error: error.message };
     return { session: data?.session || null, error: null };
+  },
+
+  async signInWithGoogle() {
+    const client = getClient();
+    if (!client) {
+      return { url: null, error: 'Authentication service is not configured.' };
+    }
+    const { data, error } = await client.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: getRedirectUrl(),
+        queryParams: { prompt: 'select_account' },
+      },
+    });
+    if (error) return { url: null, error: error.message };
+    return { url: data?.url || null, error: null };
   },
 
   async signOut() {

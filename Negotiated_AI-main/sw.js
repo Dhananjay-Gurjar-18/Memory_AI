@@ -1,5 +1,5 @@
-/* Memory App — Service Worker v10 */
-const CACHE = 'memory-v10';
+/* Memory App — Service Worker v12 */
+const CACHE = 'memory-v12';
 const ASSETS = [
   './',
   './index.html',

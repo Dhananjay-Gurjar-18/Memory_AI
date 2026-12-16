@@ -402,6 +402,34 @@ function showAuthError(msg) {
   if (el && msgEl) { msgEl.textContent = msg; el.style.display = 'flex'; }
 }
 
+async function handleGoogleLogin() {
+  const errorEl = document.getElementById('auth-error');
+  const btnEl   = document.getElementById('login-google-btn');
+  if (errorEl) errorEl.style.display = 'none';
+
+  if (!window.SupabaseAuthBridge || !window.SupabaseAuthBridge.isAvailable()) {
+    showAuthError('Supabase Auth is not ready. Check your connection or open auth.html.');
+    return;
+  }
+
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.style.opacity = '0.72';
+  }
+  try {
+    const { url, error } = await window.SupabaseAuthBridge.signInWithGoogle();
+    if (error) {
+      showAuthError(error);
+      if (btnEl) { btnEl.disabled = false; btnEl.style.opacity = '1'; }
+      return;
+    }
+    if (url) window.location.assign(url);
+  } catch (err) {
+    showAuthError(err?.message || 'Unable to start Google sign in.');
+    if (btnEl) { btnEl.disabled = false; btnEl.style.opacity = '1'; }
+  }
+}
+
 function togglePassword() {
   const pw  = document.getElementById('login-password');
   const eye = document.getElementById('pw-eye');
@@ -1563,6 +1591,17 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Clear legacy unauthenticated demo storage if present
   try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
 
+  const hashParams  = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+  const queryParams = new URLSearchParams(window.location.search);
+  const authType    = hashParams.get('type') || queryParams.get('type');
+  const authError   = hashParams.get('error_description') || queryParams.get('error_description') || hashParams.get('error') || queryParams.get('error');
+  const hasCallback = Boolean(hashParams.get('access_token') || queryParams.get('code') || (queryParams.get('token_hash') && authType));
+
+  if (authType === 'recovery') {
+    window.location.replace(`auth.html?mode=reset${window.location.hash}`);
+    return;
+  }
+
   const bridge = window.SupabaseAuthBridge;
   if (bridge && bridge.isAvailable()) {
     bridge.onAuthStateChange((event, session) => {
@@ -1572,6 +1611,9 @@ document.addEventListener('DOMContentLoaded', async () => {
           showScreen('screen-splash');
         }
       } else if (session && (!AppState.isAuthenticated || AppState.user?.id !== session.user.id)) {
+        if (window.location.hash.includes('access_token') || window.location.search.includes('code=')) {
+          window.history.replaceState({}, document.title, window.location.pathname);
+        }
         hydrateSessionFromSupabase(session);
         showScreen('screen-home');
       }
@@ -1579,12 +1621,31 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const session = await bridge.getSession();
     if (session && hydrateSessionFromSupabase(session)) {
+      if (window.location.hash.includes('access_token') || window.location.search.includes('code=')) {
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
       showScreen('screen-home');
       return;
+    }
+
+    if (hasCallback) {
+      await new Promise(resolve => setTimeout(resolve, 750));
+      const delayed = await bridge.getSession();
+      if (delayed && hydrateSessionFromSupabase(delayed)) {
+        window.history.replaceState({}, document.title, window.location.pathname);
+        showScreen('screen-home');
+        return;
+      }
     }
   }
 
   resetAppState();
+  if (authError) {
+    window.history.replaceState({}, document.title, window.location.pathname);
+    showScreen('screen-login');
+    showAuthError(authError);
+    return;
+  }
   initSplashTimer();
   showScreen('screen-splash');
 });
@@ -1593,6 +1654,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 Object.assign(window, {
   showScreen,
   handleLogin,
+  handleGoogleLogin,
   handleLogout,
   togglePassword,
   sendChatMessage,
