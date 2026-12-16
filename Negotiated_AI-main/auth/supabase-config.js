@@ -6,8 +6,9 @@
  * Uses only the public publishable key (safe for frontend with RLS).
  */
 
-const PRODUCTION_APP_URL = 'https://memoryai-negotiatedai-main.vercel.app/index.html';
-const PRODUCTION_AUTH_URL = 'https://memoryai-negotiatedai-main.vercel.app/auth.html';
+const PRODUCTION_ORIGIN = 'https://memoryai-negotiatedai-main.vercel.app';
+const PRODUCTION_APP_URL = `${PRODUCTION_ORIGIN}/`;
+const PRODUCTION_AUTH_URL = `${PRODUCTION_ORIGIN}/auth.html`;
 const isLocalHost = ['localhost', '127.0.0.1'].includes(window.location.hostname);
 
 const _SUPABASE_CONFIG = Object.freeze({

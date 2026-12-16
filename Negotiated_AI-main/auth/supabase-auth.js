@@ -236,6 +236,34 @@ function resetOtpStep() {
   if (emailStep) emailStep.style.display = 'block';
 }
 
+function parseUrlAuthFeedback() {
+  const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+  const queryParams = new URLSearchParams(window.location.search);
+  const errorDesc = hashParams.get('error_description') || queryParams.get('error_description');
+  const errorCode = hashParams.get('error') || queryParams.get('error');
+  const hasCallbackTokens = Boolean(
+    hashParams.get('access_token') ||
+    queryParams.get('code') ||
+    (queryParams.get('token_hash') && queryParams.get('type'))
+  );
+
+  if (errorDesc || errorCode) {
+    const cleanUrl = `${window.location.pathname}${queryParams.get('mode') ? `?mode=${encodeURIComponent(queryParams.get('mode'))}` : ''}`;
+    window.history.replaceState({}, document.title, cleanUrl);
+    return { error: errorDesc || errorCode, hasCallbackTokens: false };
+  }
+  return { error: null, hasCallbackTokens };
+}
+
+function handleMagicPanelSubmit(event) {
+  if (event) event.preventDefault();
+  const otpStep = document.getElementById('magic-otp-step');
+  if (otpStep && otpStep.style.display !== 'none') {
+    return handleVerifyOtp();
+  }
+  return handleMagicLink(event);
+}
+
 async function handleMagicLink(event) {
   if (event) event.preventDefault();
   clearAuthFeedback();
@@ -251,6 +279,7 @@ async function handleMagicLink(event) {
 
   const redirectTo = getRedirectUrl();
   setLoading('magic-submit-btn', true, 'Sending...', 'Send OTP / Magic link');
+  setLoading('resend-otp-btn', true, 'Sending...', 'Resend code');
   try {
     const { error } = await client.auth.signInWithOtp({
       email,
@@ -260,15 +289,19 @@ async function handleMagicLink(event) {
       },
     });
     if (error) {
-      showAuthFeedback('error', error.message);
+      const msg = /rate limit/i.test(error.message)
+        ? 'Email rate limit reached on Supabase default SMTP. Wait a bit or connect Custom SMTP in Supabase.'
+        : error.message;
+      showAuthFeedback('error', msg);
       return;
     }
     showOtpEntryStep();
-    showAuthFeedback('success', `Sent to ${email}. Enter the OTP code from your email or click the link.`);
+    showAuthFeedback('success', `Sent to ${email}. Enter the OTP code from your email or click the Magic Link.`);
   } catch (err) {
     showAuthFeedback('error', err.message || 'Could not send OTP / magic link.');
   } finally {
     setLoading('magic-submit-btn', false, 'Sending...', 'Send OTP / Magic link');
+    setLoading('resend-otp-btn', false, 'Sending...', 'Resend code');
   }
 }
 
@@ -276,7 +309,7 @@ async function handleVerifyOtp() {
   clearAuthFeedback();
 
   const email = document.getElementById('magic-email')?.value.trim();
-  const token = document.getElementById('magic-otp-code')?.value.trim();
+  const token = (document.getElementById('magic-otp-code')?.value || '').replace(/\s+/g, '').trim();
   if (!email || !token) {
     showAuthFeedback('error', 'Enter both your email and the OTP code.');
     return;
@@ -412,6 +445,7 @@ Object.assign(window, {
   switchAuthMode,
   handleSignIn,
   handleSignUp,
+  handleMagicPanelSubmit,
   handleMagicLink,
   handleVerifyOtp,
   showOtpEntryStep,
@@ -425,15 +459,23 @@ Object.assign(window, {
 /* ── BOOT ───────────────────────────────────────────────── */
 document.addEventListener('DOMContentLoaded', async () => {
   initClock();
+  const urlFeedback = parseUrlAuthFeedback();
   const requestedMode = new URLSearchParams(window.location.search).get('mode');
   const validModes = ['signin', 'signup', 'magic', 'reset'];
   switchAuthMode(validModes.includes(requestedMode) ? requestedMode : 'signin');
+
+  if (urlFeedback.error) {
+    showAuthFeedback('error', urlFeedback.error);
+  }
 
   const client = initSupabaseClient();
   if (!client) return;
 
   client.auth.onAuthStateChange((_event, session) => {
     if (session) {
+      if (window.location.hash.includes('access_token') || window.location.search.includes('code=')) {
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
       renderAuthenticatedSession(session);
     } else {
       renderSignedOutView();
@@ -442,6 +484,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const { data } = await client.auth.getSession();
   if (data?.session) {
+    if (window.location.hash.includes('access_token') || window.location.search.includes('code=')) {
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
     renderAuthenticatedSession(data.session);
   }
 });

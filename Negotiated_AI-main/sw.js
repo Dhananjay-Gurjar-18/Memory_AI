@@ -1,5 +1,5 @@
-/* Memory App — Service Worker v9 */
-const CACHE = 'memory-v9';
+/* Memory App — Service Worker v10 */
+const CACHE = 'memory-v10';
 const ASSETS = [
   './',
   './index.html',
@@ -28,6 +28,10 @@ self.addEventListener('activate', e => {
 
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || !e.request.url.startsWith(self.location.origin)) {
+    return;
+  }
+  const reqUrl = new URL(e.request.url);
+  if (reqUrl.searchParams.has('code') || reqUrl.searchParams.has('token_hash') || reqUrl.searchParams.has('error')) {
     return;
   }
   e.respondWith(
