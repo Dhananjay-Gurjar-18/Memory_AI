@@ -7,6 +7,7 @@
 
 import {
   createPrivateSupabaseClient,
+  getAuthRedirectUrl,
   getRedirectUrl,
   isSupabaseConfigured,
 } from './supabase-config.js';
@@ -63,7 +64,7 @@ function switchAuthMode(mode) {
   const titles = {
     signin: ['Welcome back', 'Sign in to your Memory account'],
     signup: ['Create account', 'Start keeping AI memory in the open'],
-    magic: ['Passwordless sign in', 'We will email you a one-click login link'],
+    magic: ['OTP or Magic link', 'Sign in with a one-time code or email link'],
     reset: ['Reset password', 'Enter your email to receive a recovery link'],
   };
   const [heading, sub] = titles[mode] || titles.signin;
@@ -209,8 +210,34 @@ async function handleSignUp(event) {
   }
 }
 
+function showOtpEntryStep() {
+  const email = document.getElementById('magic-email')?.value.trim();
+  if (!email) {
+    showAuthFeedback('error', 'Enter your email address first.');
+    return;
+  }
+  const emailStep = document.getElementById('magic-email-step');
+  const otpStep = document.getElementById('magic-otp-step');
+  if (emailStep) emailStep.style.display = 'none';
+  if (otpStep) {
+    otpStep.style.display = 'block';
+    otpStep.classList.remove('auth-panel-anim');
+    void otpStep.offsetWidth;
+    otpStep.classList.add('auth-panel-anim');
+  }
+  document.getElementById('magic-otp-code')?.focus();
+}
+
+function resetOtpStep() {
+  clearAuthFeedback();
+  const emailStep = document.getElementById('magic-email-step');
+  const otpStep = document.getElementById('magic-otp-step');
+  if (otpStep) otpStep.style.display = 'none';
+  if (emailStep) emailStep.style.display = 'block';
+}
+
 async function handleMagicLink(event) {
-  event.preventDefault();
+  if (event) event.preventDefault();
   clearAuthFeedback();
 
   const email = document.getElementById('magic-email')?.value.trim();
@@ -223,21 +250,59 @@ async function handleMagicLink(event) {
   if (!client) return;
 
   const redirectTo = getRedirectUrl();
-  setLoading('magic-submit-btn', true, 'Sending link...', 'Send magic link');
+  setLoading('magic-submit-btn', true, 'Sending...', 'Send OTP / Magic link');
   try {
     const { error } = await client.auth.signInWithOtp({
       email,
-      options: { emailRedirectTo: redirectTo },
+      options: {
+        emailRedirectTo: redirectTo,
+        shouldCreateUser: true,
+      },
     });
     if (error) {
       showAuthFeedback('error', error.message);
       return;
     }
-    showAuthFeedback('success', `Magic link sent to ${email}. Check your inbox to sign in.`);
+    showOtpEntryStep();
+    showAuthFeedback('success', `Sent to ${email}. Enter the OTP code from your email or click the link.`);
   } catch (err) {
-    showAuthFeedback('error', err.message || 'Could not send magic link.');
+    showAuthFeedback('error', err.message || 'Could not send OTP / magic link.');
   } finally {
-    setLoading('magic-submit-btn', false, 'Sending link...', 'Send magic link');
+    setLoading('magic-submit-btn', false, 'Sending...', 'Send OTP / Magic link');
+  }
+}
+
+async function handleVerifyOtp() {
+  clearAuthFeedback();
+
+  const email = document.getElementById('magic-email')?.value.trim();
+  const token = document.getElementById('magic-otp-code')?.value.trim();
+  if (!email || !token) {
+    showAuthFeedback('error', 'Enter both your email and the OTP code.');
+    return;
+  }
+
+  const client = requireConfiguredClient();
+  if (!client) return;
+
+  setLoading('verify-otp-btn', true, 'Verifying OTP...', 'Verify OTP & Sign in');
+  try {
+    const { data, error } = await client.auth.verifyOtp({
+      email,
+      token,
+      type: 'email',
+    });
+    if (error) {
+      showAuthFeedback('error', error.message);
+      return;
+    }
+    if (data?.session) {
+      renderAuthenticatedSession(data.session);
+    }
+  } catch (err) {
+    showAuthFeedback('error', err.message || 'Invalid or expired OTP code.');
+  } finally {
+    setLoading('verify-otp-btn', false, 'Verifying OTP...', 'Verify OTP & Sign in');
   }
 }
 
@@ -257,7 +322,7 @@ async function handleResetPassword(event) {
   setLoading('reset-submit-btn', true, 'Sending reset email...', 'Send reset link');
   try {
     const { error } = await client.auth.resetPasswordForEmail(email, {
-      redirectTo: window.location.href.split('#')[0],
+      redirectTo: getAuthRedirectUrl(),
     });
     if (error) {
       showAuthFeedback('error', error.message);
@@ -348,6 +413,9 @@ Object.assign(window, {
   handleSignIn,
   handleSignUp,
   handleMagicLink,
+  handleVerifyOtp,
+  showOtpEntryStep,
+  resetOtpStep,
   handleResetPassword,
   handleOAuthLogin,
   handleSignOut,

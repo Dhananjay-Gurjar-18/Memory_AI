@@ -243,7 +243,7 @@
       <div class="auth-tabs" id="auth-tabs-wrap">
         <button type="button" class="auth-tab active" data-mode="signin" onclick="switchAuthMode('signin')">Sign in</button>
         <button type="button" class="auth-tab" data-mode="signup" onclick="switchAuthMode('signup')">Sign up</button>
-        <button type="button" class="auth-tab" data-mode="magic" onclick="switchAuthMode('magic')">Magic link</button>
+        <button type="button" class="auth-tab" data-mode="magic" onclick="switchAuthMode('magic')">OTP / Link</button>
       </div>
 
       <!-- Feedback Banner -->
@@ -321,16 +321,42 @@
         <button type="submit" id="signup-submit-btn" class="auth-submit-btn">Create account</button>
       </form>
 
-      <!-- PANEL 3: MAGIC LINK -->
+      <!-- PANEL 3: EMAIL OTP / MAGIC LINK -->
       <form id="panel-magic" onsubmit="handleMagicLink(event)" style="display:none;" novalidate>
-        <div class="auth-field">
-          <label class="auth-label" for="magic-email">Email address</label>
-          <div class="auth-input-wrap">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2"><use href="#ic-mail"/></svg>
-            <input id="magic-email" type="email" class="auth-input" placeholder="you@example.com" autocomplete="email" required>
+        <div id="magic-email-step">
+          <div class="auth-field">
+            <label class="auth-label" for="magic-email">Email address</label>
+            <div class="auth-input-wrap">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2"><use href="#ic-mail"/></svg>
+              <input id="magic-email" type="email" class="auth-input" placeholder="you@example.com" autocomplete="email" required>
+            </div>
+          </div>
+          <button type="submit" id="magic-submit-btn" class="auth-submit-btn">Send OTP / Magic link</button>
+          <div style="text-align:center;margin-top:10px;">
+            <button type="button" onclick="showOtpEntryStep()" style="background:none;border:none;font-size:12px;color:var(--green);font-weight:600;cursor:pointer;font-family:var(--font-sans);">
+              Already have a code? Enter OTP
+            </button>
           </div>
         </div>
-        <button type="submit" id="magic-submit-btn" class="auth-submit-btn">Send magic link</button>
+
+        <div id="magic-otp-step" style="display:none;">
+          <div class="auth-field">
+            <label class="auth-label" for="magic-otp-code">Enter email OTP code</label>
+            <div class="auth-input-wrap">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2"><use href="#ic-key"/></svg>
+              <input id="magic-otp-code" type="text" inputmode="numeric" maxlength="8" class="auth-input" placeholder="6 or 8 digit code" autocomplete="one-time-code" style="letter-spacing:3px;font-variant-numeric:tabular-nums;">
+            </div>
+          </div>
+          <button type="button" id="verify-otp-btn" onclick="handleVerifyOtp()" class="auth-submit-btn" style="margin-bottom:10px;">Verify OTP &amp; Sign in</button>
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:0 4px;">
+            <button type="button" onclick="resetOtpStep()" style="background:none;border:none;font-size:12px;color:var(--text-muted);font-weight:600;cursor:pointer;font-family:var(--font-sans);">
+              ← Change email
+            </button>
+            <button type="button" onclick="handleMagicLink(event)" style="background:none;border:none;font-size:12px;color:var(--green);font-weight:600;cursor:pointer;font-family:var(--font-sans);">
+              Resend code
+            </button>
+          </div>
+        </div>
       </form>
 
       <!-- PANEL 4: RESET PASSWORD -->
