@@ -69,7 +69,15 @@
     font-weight: 700;
     color: var(--text-2);
     cursor: pointer;
-    transition: all 0.16s ease;
+    transition: background 0.26s var(--ease-spring), color 0.24s var(--ease-spring), transform 0.16s var(--ease-spring), box-shadow 0.26s var(--ease-spring);
+  }
+  .auth-tab:active { transform: scale(0.95); }
+  @keyframes authPanelIn {
+    from { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.985); }
+    to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  }
+  .auth-panel-anim {
+    animation: authPanelIn 0.30s var(--ease-spring);
   }
   .auth-tab.active {
     background: linear-gradient(180deg, var(--dark-2), var(--dark));
@@ -407,7 +415,6 @@
 
 <!-- Supabase JS v2 CDN (No Backend Required) -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="auth/supabase-config.js"></script>
-<script src="auth/supabase-auth.js"></script>
+<script type="module" src="auth/supabase-auth.js"></script>
 </body>
 </html>

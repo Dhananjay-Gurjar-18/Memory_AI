@@ -15,6 +15,7 @@
  * Limit: 10 memories per account.
  */
 
+(function () {
 'use strict';
 
 /* ════════════════════════════════════════════════
@@ -116,6 +117,7 @@ const SCREEN_ORDER = [
 ];
 
 let _prevScreenId = null;
+let _leaveTimer = null;
 
 function showScreen(id) {
   if (PROTECTED_SCREENS.includes(id) && !AppState.isAuthenticated) {
@@ -129,19 +131,41 @@ function showScreen(id) {
   const prevId = _prevScreenId;
   const prevIdx = SCREEN_ORDER.indexOf(prevId);
   const nextIdx = SCREEN_ORDER.indexOf(id);
+  const goingForward = prevIdx >= 0 && nextIdx >= 0 && nextIdx > prevIdx;
+  const isDetailOpen = id === 'screen-detail';
+
+  clearTimeout(_leaveTimer);
 
   document.querySelectorAll('.screen').forEach(s => {
-    s.classList.remove('active', 'slide-right', 'slide-left', 'slide-up');
+    s.classList.remove('enter-right', 'enter-left', 'enter-fade', 'leave-left', 'leave-right', 'is-behind');
+    if (s.id !== prevId && s.id !== id) {
+      s.classList.remove('active');
+    }
   });
+
+  const prevEl = prevId ? document.getElementById(prevId) : null;
+  if (prevEl && prevEl.id !== id) {
+    prevEl.classList.remove('active');
+    if (isDetailOpen) {
+      // Keep underlying screen visible and gently scaled back while bottom sheet glides up
+      prevEl.classList.add('is-behind');
+    } else if (prevId !== 'screen-detail') {
+      prevEl.classList.add(goingForward ? 'leave-left' : 'leave-right');
+      _leaveTimer = setTimeout(() => {
+        prevEl.classList.remove('leave-left', 'leave-right');
+      }, 360);
+    }
+  }
 
   const target = document.getElementById(id);
   if (target) {
     target.classList.add('active');
-    // Directional animation
-    if (id === 'screen-detail') {
-      target.classList.add('slide-up');
-    } else if (prevIdx >= 0 && nextIdx >= 0) {
-      target.classList.add(nextIdx > prevIdx ? 'slide-right' : 'slide-left');
+    if (!isDetailOpen) {
+      if (prevIdx >= 0 && nextIdx >= 0 && prevId !== 'screen-detail') {
+        target.classList.add(goingForward ? 'enter-right' : 'enter-left');
+      } else {
+        target.classList.add('enter-fade');
+      }
     }
     const scroll = target.querySelector('.screen-scroll');
     if (scroll) scroll.scrollTop = 0;
@@ -1564,3 +1588,37 @@ document.addEventListener('DOMContentLoaded', async () => {
   initSplashTimer();
   showScreen('screen-splash');
 });
+
+// Expose only UI event handlers (keeps AppState, API keys, and storage helpers private)
+Object.assign(window, {
+  showScreen,
+  handleLogin,
+  handleLogout,
+  togglePassword,
+  sendChatMessage,
+  keepDraftMemory,
+  dismissDraft,
+  setVaultFilter,
+  renderVault,
+  openDetail,
+  toggleDetailMemoryPause,
+  deleteDetailMemory,
+  editDetailMemory,
+  approvePending,
+  rejectPending,
+  toggleCreateRoomForm,
+  createRoom,
+  deleteRoom,
+  toggleRoomEnabled,
+  deleteMemory,
+  deleteAllMemories,
+  saveGeminiKey,
+  testGeminiKey,
+  removeGeminiKey,
+  toggleGeminiKeyVisibility,
+  handleCenterAiTap,
+  toggleAiQuickTray,
+  useAiStarter,
+  closeAppModal,
+});
+})();

@@ -1,46 +1,29 @@
 /**
- * Memory App — Standalone Supabase Auth Module (No Backend)
- * ─────────────────────────────────────────────────────────
- * Completely decoupled from app.js and any backend services.
- * Reads credentials from window.SUPABASE_CONFIG (auth/supabase-config.js)
- * and uses @supabase/supabase-js v2 loaded via CDN in auth.html.
+ * Memory App — Standalone Supabase Auth Module (Private ES Module)
+ * ────────────────────────────────────────────────────────────────
+ * Completely decoupled from app.js and backend services.
+ * Keeps supabaseClient, URL, and keys private inside module scope.
  */
 
-'use strict';
+import {
+  createPrivateSupabaseClient,
+  getRedirectUrl,
+  isSupabaseConfigured,
+} from './supabase-config.js';
 
 let supabaseClient = null;
 let currentAuthMode = 'signin'; // 'signin' | 'signup' | 'magic' | 'reset'
-
-function getSupabaseConfig() {
-  return window.SUPABASE_CONFIG || { url: '', anonKey: '', redirectTo: './index.html' };
-}
-
-function isSupabaseConfigured() {
-  const cfg = getSupabaseConfig();
-  return (
-    Boolean(cfg.url) &&
-    Boolean(cfg.anonKey) &&
-    !cfg.url.includes('YOUR_SUPABASE_URL') &&
-    !cfg.anonKey.includes('YOUR_SUPABASE_ANON_KEY')
-  );
-}
 
 function initSupabaseClient() {
   if (!isSupabaseConfigured()) {
     return null;
   }
-  if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+  const client = createPrivateSupabaseClient();
+  if (!client) {
     showAuthFeedback('error', 'Supabase SDK failed to load. Check your internet connection.');
     return null;
   }
-  const cfg = getSupabaseConfig();
-  supabaseClient = window.supabase.createClient(cfg.url, cfg.anonKey, {
-    auth: {
-      persistSession: true,
-      autoRefreshToken: true,
-      detectSessionInUrl: true,
-    },
-  });
+  supabaseClient = client;
   return supabaseClient;
 }
 
@@ -60,7 +43,16 @@ function switchAuthMode(mode) {
     reset: document.getElementById('panel-reset'),
   };
   Object.entries(panels).forEach(([key, el]) => {
-    if (el) el.style.display = key === mode ? 'block' : 'none';
+    if (!el) return;
+    if (key === mode) {
+      el.style.display = 'block';
+      el.classList.remove('auth-panel-anim');
+      void el.offsetWidth;
+      el.classList.add('auth-panel-anim');
+    } else {
+      el.style.display = 'none';
+      el.classList.remove('auth-panel-anim');
+    }
   });
 
   const tabsWrap = document.getElementById('auth-tabs-wrap');
@@ -126,10 +118,7 @@ function setText(id, val) {
 
 function requireConfiguredClient() {
   if (!supabaseClient) {
-    showAuthFeedback(
-      'warn',
-      'Supabase is not configured yet. Add your URL and Anon Key in auth/supabase-config.js.'
-    );
+    showAuthFeedback('warn', 'Supabase is not configured yet.');
     return null;
   }
   return supabaseClient;
@@ -190,7 +179,7 @@ async function handleSignUp(event) {
   const client = requireConfiguredClient();
   if (!client) return;
 
-  const { redirectTo } = getSupabaseConfig();
+  const redirectTo = getRedirectUrl();
   setLoading('signup-submit-btn', true, 'Creating account...', 'Create account');
   try {
     const { data, error } = await client.auth.signUp({
@@ -233,7 +222,7 @@ async function handleMagicLink(event) {
   const client = requireConfiguredClient();
   if (!client) return;
 
-  const { redirectTo } = getSupabaseConfig();
+  const redirectTo = getRedirectUrl();
   setLoading('magic-submit-btn', true, 'Sending link...', 'Send magic link');
   try {
     const { error } = await client.auth.signInWithOtp({
@@ -287,11 +276,10 @@ async function handleOAuthLogin(provider) {
   const client = requireConfiguredClient();
   if (!client) return;
 
-  const { redirectTo } = getSupabaseConfig();
   try {
     const { error } = await client.auth.signInWithOAuth({
       provider,
-      options: { redirectTo },
+      options: { redirectTo: getRedirectUrl() },
     });
     if (error) showAuthFeedback('error', error.message);
   } catch (err) {
@@ -353,6 +341,18 @@ function initClock() {
   tick();
   setInterval(tick, 30000);
 }
+
+// Expose only UI handlers for HTML event attributes (no keys or clients exposed)
+Object.assign(window, {
+  switchAuthMode,
+  handleSignIn,
+  handleSignUp,
+  handleMagicLink,
+  handleResetPassword,
+  handleOAuthLogin,
+  handleSignOut,
+  toggleInputVisibility,
+});
 
 /* ── BOOT ───────────────────────────────────────────────── */
 document.addEventListener('DOMContentLoaded', async () => {
