@@ -1,0 +1,26 @@
+# Environment & Secret Templates
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Python / FastAPI / ML Pipelines
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node / Evals / Tooling
+node_modules/
+.vercel/
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

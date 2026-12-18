@@ -1,5 +1,5 @@
-/* Memory App — Service Worker v12 */
-const CACHE = 'memory-v12';
+/* Memory App — Service Worker v13 */
+const CACHE = 'memory-v13';
 const ASSETS = [
   './',
   './index.html',
@@ -9,6 +9,9 @@ const ASSETS = [
   './auth/supabase-config.js',
   './auth/supabase-session.js',
   './auth/supabase-auth.js',
+  './assets/images/favicon.jpg',
+  './assets/images/splash_bg.jpg',
+  './assets/images/home_botanical.jpg',
   './manifest.json',
 ];
 
