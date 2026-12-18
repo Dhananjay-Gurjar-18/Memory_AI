@@ -25,28 +25,29 @@
 **Project Tag** — `PIEMR_03X_HACKATHONWIN`
 **Live Frontend (PWA)** — [https://memoryai-negotiatedai-main.vercel.app/](https://memoryai-negotiatedai-main.vercel.app/)
 **Architecture Blueprint** — [`final_architecture.md`](final_architecture.md)
-**QA & Test Log** — [`evals/reports/TEST_REPORT.md`](evals/reports/TEST_REPORT.md)
 **License** — [MIT](LICENSE)
 
 Most AI assistants quietly decide what to remember about you behind the scenes, dump unrelated work and health context into one global bucket, and send raw sensitive details straight to external LLM APIs. **Memory flips that contract**: every potential memory is negotiated through a **Review Queue**, compartmentalised inside toggleable **Context Rooms**, and designed around a **4-layer PII masking + TEE confidential compute** roadmap.
 
-**Jump to** — [The problem](#the-problem) · [What is live vs. architected](#what-is-live-today-vs-architected-roadmap) · [Why deterministic + AI layers both matter](#why-deterministic-rules-and-ai-both-matter) · [Verify this repo in 60 seconds](#verify-this-repo-in-60-seconds) · [What makes this hard](#what-makes-this-hard) · [Threat & privacy model](#threat--privacy-model) · [Capability matrix](#capability-matrix) · [Architecture](#architecture) · [4-layer masking & TEE](#4-layer-security-masking--tee-blueprint) · [TinyFish web-agent role](#tinyfish-negotiated-web-agent-integration) · [Technology choices](#technology-choices) · [Measured verification](#measured-verification) · [Run locally & deploy](#run-locally--deploy) · [Project layout](#project-layout) · [What's next](#whats-next) · [License](#license)
+**Jump to** — [Screenshots](#screenshots) · [The problem](#the-problem) · [How Negotiated Memory solves the problem](#how-negotiated-memory-solves-the-problem) · [What is live vs. architected](#what-is-live-today-vs-architected-roadmap) · [Why deterministic + AI layers both matter](#why-deterministic-rules-and-ai-both-matter) · [Verify this repo in 60 seconds](#verify-this-repo-in-60-seconds) · [What makes this hard](#what-makes-this-hard) · [Threat & privacy model](#threat--privacy-model) · [Capability matrix](#capability-matrix) · [Architecture](#architecture) · [4-layer masking & TEE](#4-layer-security-masking--tee-blueprint) · [TinyFish web-agent role](#tinyfish-negotiated-web-agent-role) · [Technology choices](#technology-choices) · [Run locally & deploy](#run-locally--deploy) · [Project layout](#project-layout) · [What's next](#whats-next) · [License](#license)
 
 ---
 
-## Visual Overview
+## Screenshots
 
 <p align="center">
-  <img src="Negotiated_AI-main/assets/images/splash_bg.jpg" alt="Memory Splash Artwork" width="220">
-  &nbsp;&nbsp;&nbsp;
-  <img src="Negotiated_AI-main/assets/images/home_botanical.jpg" alt="Memory Botanical Home Theme" width="220">
+  <img src="docs/screenshots/splash.jpg" alt="Splash screen — Memory" width="175">&nbsp;&nbsp;
+  <img src="docs/screenshots/auth.png" alt="Supabase Auth screen" width="175">&nbsp;&nbsp;
+  <img src="docs/screenshots/home.png" alt="Home dashboard & AI taskbar" width="175">&nbsp;&nbsp;
+  <img src="docs/screenshots/rooms.png" alt="Context Rooms isolation" width="175">
 </p>
 
-| Asset / Screen Entry | File | Purpose |
+| Screen | File | Highlights |
 | --- | --- | --- |
-| Main PWA Shell (`390×844` mobile frame) | [`Negotiated_AI-main/index.html`](Negotiated_AI-main/index.html) | Splash, Login, Home, Chat, Review Queue, Vault, Detail Sheet, Rooms, Privacy Center, Admin, API Key setup |
-| Standalone Auth Page | [`Negotiated_AI-main/auth.html`](Negotiated_AI-main/auth.html) | Sign in, Sign up, Magic Link, Password Reset, and Google OAuth in an isolated shell |
-| Botanical Glass Styling | [`Negotiated_AI-main/styles.css`](Negotiated_AI-main/styles.css) | Frosted glass UI, 5-slot floating taskbar with solar-orbit center AI button, spring transitions |
+| **Splash & Entry** | [`docs/screenshots/splash.jpg`](docs/screenshots/splash.jpg) | Botanical mobile-first entry screen (`Memory — Better answers. Your way.`) |
+| **Standalone Auth** | [`docs/screenshots/auth.png`](docs/screenshots/auth.png) | Password, Magic Link, Sign Up & OAuth backed by Supabase Auth + RLS |
+| **Home & Floating Taskbar** | [`docs/screenshots/home.png`](docs/screenshots/home.png) | Live memory counters, Recent Activity audit feed & solar-orbit AI Chat launcher |
+| **Context Rooms** | [`docs/screenshots/rooms.png`](docs/screenshots/rooms.png) | Toggleable isolation boundaries (*Work*, *Health* 90-day privacy default, *Personal*) |
 
 ---
 
@@ -58,34 +59,45 @@ Most AI assistants quietly decide what to remember about you behind the scenes, 
 2. **Cross-Chat Context Bleed:** When work, health, and personal facts sit in one flat pool, unrelated older chats contradict or leak into brand-new conversations.
 3. **No Reversibility or Provenance:** Once raw text is embedded into an opaque vector store or third-party cloud silo, users cannot inspect where a fact was used, temporarily pause it without losing it, or auto-expire stale context.
 
-### How Negotiated Memory solves the flow
+---
+
+## How Negotiated Memory solves the problem
+
+Instead of allowing an AI model to write silently into a global profile, **Memory inserts three explicit user-controlled gates between conversation and long-term storage**:
+
+| Broken Status Quo | How **Memory** Fixes It | User Outcome |
+| :--- | :--- | :--- |
+| AI stores facts invisibly mid-chat | **Consent Negotiation (`Review Queue`):** Extracted facts stage as drafts with room & retention metadata | Nothing saves unless you tap **Keep** or **Edit**; rejecting deletes the draft cleanly |
+| All chats share one flat context pool | **Room Firewall (`Context Rooms`):** Separate toggles for *Work*, *Health*, *Personal*, and custom rooms | Toggling *Health* or *Personal* off stops private details from ever entering a *Work* answer |
+| Raw PII leaks to external prompts & vectors | **Mask-Before-Send + Tap-to-Reveal:** Secrets are masked at Layer 1/2 prior to LLM calls or embeddings | AI answers using safe placeholders while only you can reveal raw details or audit usage |
+| Entangled vectors cannot be temporarily muted | **Pause, Auto-Expiry & Wipe:** Each memory supports instant Pause, 90-day/custom retention, or hard deletion | Stale or sensitive facts vanish from retrieval on demand without wiping your whole account |
+
+### End-to-end negotiated flow
 
 ```mermaid
 sequenceDiagram
     autonumber
     participant U as User
-    participant FE as Memory PWA
-    participant M as PII Masker / Rooms
-    participant AI as Gemini / LLM
-    participant Q as Review Queue & Vault
+    participant FE as Memory PWA (390x844)
+    participant G as Room Firewall & PII Masker
+    participant AI as LLM / Reasoning Engine
+    participant Q as Review Queue & Encrypted Vault
 
-    U->>FE: Shares prompt with personal or work context
-    FE->>M: Check enabled Context Rooms (Work, Health, Personal) + Privacy toggles
-    Note over M: Health/disabled rooms blocked; sensitive PII auto-masked
-    M->>AI: Send only enabled masked room memories + user prompt
-    AI-->>FE: Answer + optional Memory Draft suggestion (fact, room, retention)
-    FE->>Q: Stage draft for user consent — nothing persisted silently
-    U->>Q: Tap Keep, Edit, or Reject (feeds calibration / DPO log)
-    Note over Q: Stored item can be Paused, Auto-Expired, Audited, or Wiped anytime
+    U->>FE: Sends chat prompt with context
+    FE->>G: Check active Context Rooms & Auto-Mask toggles
+    Note over G: Disabled rooms blocked; sensitive PII masked before leaving edge
+    G->>AI: Send masked prompt + enabled room context only
+    AI-->>FE: Personalized answer + Memory Draft (fact, room, retention)
+    FE->>Q: Stage draft — zero silent writes to long-term storage
+    U->>Q: Choose Keep, Edit, or Reject (logs preference signal)
+    Note over Q: Stored items stay Pauseable, Auto-Expiring, Auditable & Deletable
 ```
-
-Nothing enters long-term memory without explicit user approval, and disabled rooms are excluded *before* inference starts.
 
 ---
 
 ## What is live today vs. architected roadmap
 
-To keep documentation honest, **shipped PWA behaviour** and **scaffolded full-stack modules** are separated explicitly:
+To keep documentation transparent, **shipped PWA behaviour** and **scaffolded full-stack modules** are separated explicitly:
 
 - **Live & deployed on Vercel (`Negotiated_AI-main/`):** Installable PWA mobile UI (`index.html`, `styles.css`, `app.js`, `sw.js`), decoupled **Supabase Auth** (`Email/Password`, `Magic Link`, `Reset Password`, `Google OAuth` via ES modules with zero `window` keys), per-user scoped state (`MAX_MEMORIES = 10`, `MAX_ROOMS = 6`, `DEFAULT_ROOMS`: Work, Health, Personal), **Review Queue** (`approvePending` / `rejectPending`), **Inline Drafts** (`keepDraftMemory` / `dismissDraft`), **Pause / Edit / Delete**, **Activity Log**, **Privacy Center** toggles, **Admin**, and **Gemini BYOK** (`askGemini` using `saveGeminiKey`).
 - **Scaffolded for backend expansion (`backend/`, `pipelines/`, `supabase/`, `evals/`, `infra/`):** Modular folder layout ready for FastAPI SSE endpoints, PostgreSQL + `pgVector` + RLS migrations, Presidio 4-layer PII masking, 6-Layer Calibration & LoRA/DPO preference pipelines, TinyFish web agents (`TinySearch + AgentQL`, `Mino`, `Reef`), Promptfoo isolation evals, and TEE (`AMD SEV-SNP / Intel TDX`) enclave deployment.
@@ -96,12 +108,12 @@ To keep documentation honest, **shipped PWA behaviour** and **scaffolded full-st
 
 | Layer | Mechanism | Why this belongs here |
 | --- | --- | --- |
-| **Auth & Row Ownership** | **Deterministic** (`Supabase Auth JWT` + `PostgreSQL RLS`) | Access isolation must be enforced cryptographically/relationally at the database row level, never by prompting an LLM |
+| **Auth & Row Ownership** | **Deterministic** (`Supabase Auth JWT` + `PostgreSQL RLS`) | Access isolation must be enforced relationally at the database row level, never by prompting an LLM |
 | **Context Room Firewall** | **Deterministic** (`room_id` + `enabled` boolean filter) | Disabled rooms (*Health*, *Personal*) must be filtered out strictly before retrieval or prompt assembly |
 | **Consent Negotiation** | **Human-in-the-loop** (`Review Queue`: Keep / Edit / Reject) | The user—not an automated background extractor—owns the final write decision |
 | **PII Redaction Gate** | **Deterministic + NER** (`Regex` + `Microsoft Presidio` plan) | API keys, cards, phones, and passwords are caught and masked *before* leaving client/gateway boundaries |
 | **Extraction & Reasoning** | **AI Models** (`Gemini` BYOK live; Dual-LLM router planned) | Summarizing open-ended conversation into crisp candidate facts and personalized answers requires language understanding |
-| **Lifecycle & Retention** | **Deterministic** (`Pause` state + `retention` expiry + `Audit Log`) | Time-based expiry and pause suppression must be exact and 100% compliant when queried |
+| **Lifecycle & Retention** | **Deterministic** (`Pause` state + `retention` expiry + `Audit Log`) | Time-based expiry and pause suppression must be exact when retrieved |
 
 ---
 
@@ -118,7 +130,6 @@ Every statement about the current codebase maps directly to an inspectable file:
 | Gemini BYOK integration | [`Negotiated_AI-main/app.js`](Negotiated_AI-main/app.js) | `saveGeminiKey`, `testGeminiKey`, `askGemini` calling Gemini directly when user supplies a key |
 | PWA offline & auth callback safety | [`Negotiated_AI-main/sw.js`](Negotiated_AI-main/sw.js) | Cache `memory-v13`, skips caching URLs containing `code`, `token_hash`, or `error` auth params |
 | Organized pipeline & backend directories | [`final_architecture.md`](final_architecture.md) | Complete blueprint mapping `Negotiated_AI-main/`, `backend/`, `pipelines/`, `supabase/`, `evals/`, `infra/` |
-| Honest, unmodified test log | [`evals/reports/TEST_REPORT.md`](evals/reports/TEST_REPORT.md) | Recorded syntax checks, unmodified legacy contract failures, structure verification, and Chrome blocker |
 
 ---
 
@@ -158,32 +169,20 @@ Five engineering constraints that shaped the architecture:
 | **FastAPI Backend, Presidio 4-Layer Masking & SSE Streaming** | 🏗️ Scaffolded | [`backend/api/`](backend/api), [`backend/security/`](backend/security) |
 | **PostgreSQL + pgVector Hybrid RAG + Calibration & DPO Pipelines** | 🏗️ Scaffolded | [`supabase/migrations/`](supabase/migrations), [`pipelines/`](pipelines) |
 | **TinyFish Negotiated Web Agent (`TinySearch`, `Mino`, `Reef`)** | 🏗️ Scaffolded | [`backend/tinyfish/`](backend/tinyfish), [`pipelines/ingestion/`](pipelines/ingestion) |
-| **Confidential TEE Enclaves (`SEV-SNP` / `TDX`) & Promptfoo Evals** | 🏗️ Scaffolded | [`infra/tee/`](infra/tee), [`evals/`](evals) |
+| **Confidential TEE Enclaves (`SEV-SNP` / `TDX`) & Guardrail Evals** | 🏗️ Scaffolded | [`infra/tee/`](infra/tee), [`evals/`](evals) |
 
 ---
 
 ## Architecture
 
-Events move through decoupled security, consent, and AI stages so raw secrets never reach external LLM providers or cross room boundaries:
+<p align="center">
+  <img src="docs/memory_architecture.jpg" alt="Memory — Negotiated AI 4-Stage Architecture" width="900">
+</p>
 
-```mermaid
-flowchart LR
-    U["User (PWA UI / Auth)"] --> FE["Negotiated_AI-main/<br/>index.html · app.js · auth/"]
-    FE -->|"JWT Auth & OAuth"| SUPA_AUTH["Supabase Auth"]
-    FE -->|"SSE / REST (Phase 2)"| GW["FastAPI Gateway<br/>backend/api/"]
-
-    GW --> L2["Security & Injection Gate<br/>Presidio PII + XML Sandbox"]
-    L2 --> RTR["Dual-LLM Router<br/>backend/ai/"]
-
-    RTR -->|"Masked tokens only"| EXT["Claude / Gemini / Groq"]
-    RTR -->|"Sensitive rooms"| TEE["TEE Enclave Inference<br/>AMD SEV-SNP / Intel TDX"]
-
-    GW --> TF["TinyFish Web Agents<br/>TinySearch + AgentQL + Mino + Reef"]
-    TF -->|"Auto-Mask PII"| QUEUE["Review Queue<br/>Keep / Edit / Reject"]
-
-    QUEUE -->|"Approved + Calibrated"| DB[("Supabase PostgreSQL<br/>RLS + pgVector + AES-256 Vault")]
-    DB --> PIPE["pipelines/<br/>embeddings · calibration · dpo · retention"]
-```
+1. **Client & Auth Edge (`Negotiated_AI-main/`):** Mobile-first PWA shell (`390×844`), Context Rooms, Privacy Center, Supabase JWT / Magic Link / Google OAuth (`auth/`), and Layer-1 local PII masking + Tap-to-Reveal.
+2. **Consent & Guardrails Gate (`backend/api/`, `backend/security/`):** FastAPI gateway runs JWT verification, Presidio PII redaction, and XML prompt sandboxing before staging candidate memories inside the human **Review Queue** (*Keep / Edit / Reject*).
+3. **AI Reasoning & Web Agents (`backend/ai/`, `backend/tinyfish/`):** Dual-LLM router (`Gemini / Claude` on masked text + `Groq`), 6-Layer Calibration scoring, room-scoped hybrid RAG, and **TinyFish** web agents (`TinySearch + AgentQL`, `Mino Browser`, `Reef Replay`).
+4. **Confidential Vault & Async Pipelines (`supabase/`, `infra/tee/`, `pipelines/`):** Row-level isolated PostgreSQL + masked `pgVector`, AES-256 vault, **TEE Hardware Enclave** (`AMD SEV-SNP / Intel TDX`) for sensitive rooms, and background `Ingestion → Embeddings → Calibration → LoRA/DPO → Retention Expiry` pipelines.
 
 ---
 
@@ -194,7 +193,7 @@ flowchart LR
 | **Layer 1: Client Edge** | Pre-flight PII masking (`Privacy Center` toggles) | Masks secrets locally before leaving the device | Masked preview + owner Tap-to-Reveal |
 | **Layer 2: API & Guardrails** | Supabase JWT + Presidio re-scan + `<untrusted_memory>` sandboxing + Room Firewall | Blocks cross-room context bleed, prompt injection, and unauthenticated requests | Controlled directly via Privacy Center & Room toggles |
 | **Layer 3: Hardware TEE** | `AMD SEV-SNP` / `Intel TDX` Confidential VMs (`infra/tee/`) | Encrypts runtime RAM; KMS releases keys only after cryptographic Remote Attestation | Unsealed strictly inside verified enclave for the authenticated session |
-| **Layer 4: Encrypted DB & Evals** | Postgres RLS + `pgVector` on masked text + AES-256-GCM DEKs + Promptfoo CI | Zero cross-user/room leakage, vector-inversion protection, 100% forget compliance | Full audit trail visible in Home / Activity logs |
+| **Layer 4: Encrypted DB & Evals** | Postgres RLS + `pgVector` on masked text + AES-256-GCM DEKs + Promptfoo CI | Zero cross-user/room leakage, vector-inversion protection, forget compliance | Full audit trail visible in Home / Activity logs |
 
 ---
 
@@ -217,27 +216,14 @@ When wired into `backend/tinyfish/` and `pipelines/ingestion/`, **TinyFish** act
 | **Auth** | Supabase Auth (`ES module bridge`, zero globals) | Supports Email/Password, Magic Link, Password Reset, and Google OAuth with JWTs ready for Postgres RLS—without exposing keys on `window` |
 | **Backend (Target)** | FastAPI (Python) + SSE streaming | Native async streaming and first-class Python support for Presidio PII masking, RAG, and ML calibration |
 | **Database & RAG (Target)** | Supabase PostgreSQL + `pgVector` + `tsvector` + RLS | Enforces `user_id` and `room_id` isolation at the SQL row level inside the same ACID store as relational audit logs (avoiding split-DB RLS drift) |
-| **Security & Evals** | Microsoft Presidio + AES-256-GCM + SEV-SNP/TDX + Promptfoo | Prevents PII from entering embeddings/LLMs and gates CI on 0% cross-room leakage and 100% pause/expiry compliance |
-
----
-
-## Measured verification
-
-Recorded unmodified in [`evals/reports/TEST_REPORT.md`](evals/reports/TEST_REPORT.md) (no failing tests were edited or hidden):
-
-| Suite | Latest Result | What was checked |
-| --- | --- | --- |
-| **Suite A — Syntax, JSON & ES Modules** | **6 / 6 PASS** | `node --check` (`sw.js`, `app.js`), `JSON.parse` (`manifest.json`), `vm.SourceTextModule` (`auth/supabase-*.js`) |
-| **Suite B — Legacy OTP/Redirect Contract Suite** | **5 / 9 PASS, 4 FAIL** | Kept unmodified: fails intentionally on removed OTP DOM/handlers after switching to Magic Link-only and `sw.js` `memory-v13` |
-| **Suite C — Repo Structure, Assets & OAuth Checks** | **6 / 6 PASS** | Root docs, `assets/images/*.jpg` move & refs, all 19 `.gitkeep` dirs, Google OAuth wired, GitHub removed, OTP UI removed |
-| **Suite D — Live Chrome DevTools QA** | **BLOCKED** | Chrome remote debugging (`DevToolsActivePort`) was inactive on the host during run |
+| **Security & Evals** | Microsoft Presidio + AES-256-GCM + SEV-SNP/TDX + Promptfoo | Prevents PII from entering embeddings/LLMs and enforces cross-room isolation and pause/expiry compliance |
 
 ---
 
 ## Run locally & deploy
 
 ### Prerequisites
-- Python 3 (for local static serving) and Node.js 18+ (for syntax/contract checks)
+- Python 3 (for local static serving)
 - A Supabase project for Auth (`https://dakumnvbfnetieslhsle.supabase.co` configured in `auth/supabase-config.js`)
 
 ### Local run
@@ -279,9 +265,13 @@ Negotiated_AI-main/                          # Git repository root
 │   ├── privacy.html · terms.html            # Public legal policies
 │   └── manifest.json · sw.js · vercel.json  # PWA manifest, Service Worker & hosting config
 │
+├── docs/                                    # Architecture visuals, screenshots & specs
+│   ├── memory_architecture.jpg              # 4-Stage system architecture diagram
+│   └── screenshots/                         # splash.jpg · auth.png · home.png · rooms.png
+│
 ├── backend/                                 # FastAPI API, 4-Layer Security, AI & TinyFish modules
 │   ├── api/ · security/ · ai/
-│   └── tinyfish/ · workers/ · tests/
+│   └── tinyfish/ · workers/
 │
 ├── pipelines/                               # Offline & async data/ML workflows
 │   └── ingestion/ · embeddings/ · calibration/ · dpo_training/ · retention/
@@ -289,14 +279,13 @@ Negotiated_AI-main/                          # Git repository root
 ├── supabase/                                # PostgreSQL schema, pgVector & RLS migrations
 │   └── migrations/ · seed/
 │
-├── evals/                                   # Promptfoo guardrail datasets & QA reports
-│   └── datasets/ · reports/TEST_REPORT.md
+├── evals/                                   # Guardrail datasets & policy definitions
+│   └── datasets/ · reports/
 │
 ├── infra/                                   # Container & TEE Confidential Compute specs
 │   └── docker/ · tee/
 │
-├── docs/                                    # Additional engineering specifications
-└── .github/workflows/                       # CI syntax & guardrail automation
+└── .github/workflows/                       # CI/CD workflows
 ```
 
 ---
@@ -304,7 +293,7 @@ Negotiated_AI-main/                          # Git repository root
 ## What's next
 
 - **Phase 1 — FastAPI + Supabase RLS Migration:** Implement `supabase/migrations/` (`rooms`, `memories`, `activity_log` with `auth.uid() = user_id` RLS) and server-side `/v1/chat` + Presidio PII masking in `backend/`.
-- **Phase 2 — Hybrid `pgVector` RAG + Promptfoo Evals:** Wire `pipelines/ingestion/` and `pipelines/embeddings/` with automated Promptfoo CI gates enforcing 0% cross-room leakage.
+- **Phase 2 — Hybrid `pgVector` RAG + Guardrail Gate:** Wire `pipelines/ingestion/` and `pipelines/embeddings/` with automated Promptfoo checks enforcing 0% cross-room leakage.
 - **Phase 3 — Sovereign TEE + Custom DPO Calibration Model:** Export anonymized Keep / Reject / Edit preference feedback from `pipelines/dpo_training/` and route sensitive rooms (`Health`, `Vault`) inside `AMD SEV-SNP / Intel TDX` enclaves.
 - **Phase 4 — Browser Extension & MCP Bridge:** Connect the same room-firewalled, masked Memory Vault into desktop coding tools and third-party web AI tabs.
 

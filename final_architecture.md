@@ -62,7 +62,9 @@ Negotiated_AI-main/                          # Git Repository Root
 │   ├── docker/                              # FastAPI & pipeline Dockerfiles / Compose definitions
 │   └── tee/                                 # AMD SEV-SNP / Intel TDX Confidential VM & KMS attestation policies
 │
-├── docs/                                    # Architecture notes & API contracts
+├── docs/                                    # Architecture visuals, screenshots & specs
+│   ├── memory_architecture.jpg              # Clean 4-stage architecture diagram
+│   └── screenshots/                         # App UI captures (splash, auth, home, rooms)
 │
 └── .github/
     └── workflows/                           # Automated CI/CD (syntax/contract checks & Promptfoo guardrail gate)
