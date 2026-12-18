@@ -9,6 +9,7 @@
 ```text
 Negotiated_AI-main/                          # Git Repository Root
 ├── README.md                                # Repository guide & quick start
+├── LICENSE                                  # MIT License
 ├── final_architecture.md                    # Master architecture blueprint (this file)
 ├── .gitignore                               # Secret, cache & environment exclusions
 ├── .env.example                             # Template of required backend/AI/TEE env keys
