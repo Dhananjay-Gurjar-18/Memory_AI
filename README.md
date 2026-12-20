@@ -37,18 +37,24 @@ Most AI assistants quietly decide what to remember about you behind the scenes, 
 ## 📱 Screenshots
 
 <p align="center">
-  <img src="docs/screenshots/splash.jpg" alt="Splash screen — Memory" width="175">&nbsp;&nbsp;
-  <img src="docs/screenshots/auth.png" alt="Supabase Auth screen" width="175">&nbsp;&nbsp;
-  <img src="docs/screenshots/home.png" alt="Home dashboard & AI taskbar" width="175">&nbsp;&nbsp;
-  <img src="docs/screenshots/rooms.png" alt="Context Rooms isolation" width="175">
+  <img src="docs/screenshots/01_splash.jpg" alt="1. Splash screen — Memory" width="180">&nbsp;&nbsp;
+  <img src="docs/screenshots/02_auth.jpg" alt="2. Supabase Auth & Google Sign-In" width="180">&nbsp;&nbsp;
+  <img src="docs/screenshots/03_home.jpg" alt="3. Home dashboard & AI taskbar" width="180">
+</p>
+<p align="center">
+  <img src="docs/screenshots/04_rooms.jpg" alt="4. Context Rooms isolation" width="180">&nbsp;&nbsp;
+  <img src="docs/screenshots/05_chat.jpg" alt="5. AI Chat scoped to Work Room" width="180">&nbsp;&nbsp;
+  <img src="docs/screenshots/06_vault.jpg" alt="6. Memory Vault & room filters" width="180">
 </p>
 
-| 📱 Screen | 📁 File | ✨ Highlights |
-| --- | --- | --- |
-| 🌿 **Splash & Entry** | [`docs/screenshots/splash.jpg`](docs/screenshots/splash.jpg) | Botanical mobile-first entry screen (`Memory — Better answers. Your way.`) |
-| 🔐 **Standalone Auth** | [`docs/screenshots/auth.png`](docs/screenshots/auth.png) | Password, Magic Link, Sign Up & OAuth backed by Supabase Auth + RLS |
-| 🏠 **Home & Floating Taskbar** | [`docs/screenshots/home.png`](docs/screenshots/home.png) | Live memory counters, Recent Activity audit feed & solar-orbit AI Chat launcher |
-| 🗂️ **Context Rooms** | [`docs/screenshots/rooms.png`](docs/screenshots/rooms.png) | Toggleable isolation boundaries (*Work*, *Health* 90-day privacy default, *Personal*) |
+| # | 📱 Screen | 📁 File | ✨ Highlights |
+| --- | --- | --- | --- |
+| 1 | 🌿 **Splash & Entry** | [`docs/screenshots/01_splash.jpg`](docs/screenshots/01_splash.jpg) | Botanical mobile-first entry screen (`Memory — Better answers. Your way.`) |
+| 2 | 🔐 **Standalone Auth** | [`docs/screenshots/02_auth.jpg`](docs/screenshots/02_auth.jpg) | Sign in, Sign up, Magic link & **Continue with Google** via Supabase Auth + RLS |
+| 3 | 🏠 **Home & Taskbar** | [`docs/screenshots/03_home.jpg`](docs/screenshots/03_home.jpg) | Live telemetry counters, Recent Activity feed & solar-orbit `AI Chat` launcher |
+| 4 | 🗂️ **Context Rooms** | [`docs/screenshots/04_rooms.jpg`](docs/screenshots/04_rooms.jpg) | Toggleable isolation boundaries (*Work*, *Health* 90-day privacy default, *Personal*) |
+| 5 | 💬 **AI Chat (`Work Room`)** | [`docs/screenshots/05_chat.jpg`](docs/screenshots/05_chat.jpg) | Room-scoped conversation with starter chips (`I prefer...`, `Remember that...`, `My goal is...`) |
+| 6 | 🔒 **Memory Vault** | [`docs/screenshots/06_vault.jpg`](docs/screenshots/06_vault.jpg) | Searchable memory store (`0 / 10`) with filter pills (`All`, `Active`, `Paused`, `Work`, `Health`, `Personal`) |
 
 ---
 
@@ -288,7 +294,7 @@ Negotiated_AI-main/                          # Git repository root
 │
 ├── docs/                                    # Architecture visuals, screenshots & specs
 │   ├── memory_architecture.jpg              # 4-Stage system architecture diagram
-│   └── screenshots/                         # splash.jpg · auth.png · home.png · rooms.png
+│   └── screenshots/                         # 01_splash · 02_auth · 03_home · 04_rooms · 05_chat · 06_vault (.jpg)
 │
 ├── backend/                                 # FastAPI API, 4-Layer Security, AI & TinyFish modules
 │   ├── api/ · security/ · ai/

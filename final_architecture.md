@@ -64,7 +64,7 @@ Negotiated_AI-main/                          # Git Repository Root
 │
 ├── docs/                                    # Architecture visuals, screenshots & specs
 │   ├── memory_architecture.jpg              # Clean 4-stage architecture diagram
-│   └── screenshots/                         # App UI captures (splash, auth, home, rooms)
+│   └── screenshots/                         # 01_splash · 02_auth · 03_home · 04_rooms · 05_chat · 06_vault (.jpg)
 │
 └── .github/
     └── workflows/                           # Automated CI/CD (syntax/contract checks & Promptfoo guardrail gate)
