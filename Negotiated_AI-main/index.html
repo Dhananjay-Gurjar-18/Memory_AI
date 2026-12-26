@@ -21,7 +21,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
     rel="stylesheet">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=17">
   <style>
     /* ── MICRO-ANIMATIONS ───────────────────────────── */
     @keyframes slideUp {
@@ -547,11 +547,17 @@
               <use href="#ic-chevron-left" />
             </svg>Chat
           </button>
-          <div class="room-chip" onclick="showScreen('screen-rooms')">
-            <div class="dot"></div> <span id="chat-room-label">Work Room</span>
-            <svg viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2">
-              <use href="#ic-chevron-down" />
-            </svg>
+          <div style="position:relative;">
+            <div class="room-chip" id="chat-room-chip" onclick="event.stopPropagation(); toggleChatRoomMenu()">
+              <div class="dot" id="chat-room-dot"></div> <span id="chat-room-label">Work Room</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2">
+                <use href="#ic-chevron-down" />
+              </svg>
+            </div>
+            <div id="chat-room-menu"
+              style="display:none;position:absolute;right:0;top:calc(100% + 6px);min-width:210px;background:var(--white);border:1px solid var(--border);border-radius:14px;box-shadow:0 16px 32px rgba(26,57,41,0.16);padding:6px;z-index:40;">
+              <!-- filled by renderChatRoomMenu() -->
+            </div>
           </div>
         </div>
         <div class="active-indicator">
@@ -913,9 +919,17 @@
                 <div class="privacy-row-sub">How long to keep memories by default.</div>
               </div>
               <div
-                style="display:flex;align-items:center;gap:6px;background:var(--panel);border-radius:8px;padding:6px 10px;cursor:pointer;">
-                <span style="font-size:13px;font-weight:600;color:var(--text);">6 months</span><svg width="14"
-                  height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                style="position:relative;display:inline-flex;align-items:center;background:var(--panel);border:1px solid var(--border);border-radius:8px;">
+                <select id="privacy-default-retention" onchange="setDefaultRetention(this.value)"
+                  style="appearance:none;-webkit-appearance:none;background:transparent;border:none;font-size:13px;font-weight:600;color:var(--text);font-family:var(--font-sans);padding:6px 28px 6px 10px;cursor:pointer;outline:none;">
+                  <option value="1 month">1 month</option>
+                  <option value="3 months">3 months</option>
+                  <option value="6 months" selected>6 months</option>
+                  <option value="1 year">1 year</option>
+                  <option value="Forever">Forever</option>
+                </select>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  style="position:absolute;right:8px;pointer-events:none;">
                   <use href="#ic-chevron-down" />
                 </svg>
               </div>
@@ -930,7 +944,7 @@
           <div style="padding:4px 20px 8px;">
             <div style="font-size:14px;font-weight:700;color:var(--text);margin-bottom:12px;">Legal</div>
             <div style="background:var(--white);border-radius:14px;padding:4px 16px;box-shadow:var(--shadow);">
-              <a href="privacy.html" style="text-decoration:none;">
+              <div role="button" tabindex="0" onclick="openLegalScreen('privacy')" style="cursor:pointer;">
                 <div class="activity-item" style="cursor:pointer;">
                   <div class="act-dot" style="background:var(--green-pale);"><svg width="12" height="12"
                       viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2">
@@ -943,8 +957,8 @@
                     <use href="#ic-chevron-right" />
                   </svg>
                 </div>
-              </a>
-              <a href="terms.html" style="text-decoration:none;">
+              </div>
+              <div role="button" tabindex="0" onclick="openLegalScreen('terms')" style="cursor:pointer;">
                 <div class="activity-item" style="border-bottom:none;cursor:pointer;">
                   <div class="act-dot" style="background:var(--panel);"><svg width="12" height="12" viewBox="0 0 24 24"
                       fill="none" stroke="var(--text-muted)" stroke-width="2">
@@ -957,7 +971,7 @@
                     <use href="#ic-chevron-right" />
                   </svg>
                 </div>
-              </a>
+              </div>
             </div>
           </div>
           <div style="height:16px;"></div>
@@ -1418,6 +1432,24 @@
           </div>
         </div>
       </div>
+
+      <!-- ════════════════════════════════════════════ -->
+      <!-- SCREEN 11 — IN-APP LEGAL READER            -->
+      <!-- ════════════════════════════════════════════ -->
+      <div class="screen" id="screen-legal">
+        <div class="back-header">
+          <button class="back-btn" onclick="showScreen('screen-privacy')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <use href="#ic-chevron-left" />
+            </svg><span id="legal-screen-title">Privacy Policy</span>
+          </button>
+        </div>
+        <div class="screen-scroll" style="padding:0 20px 24px;">
+          <div id="legal-screen-body"
+            style="background:var(--white);border-radius:16px;padding:18px;box-shadow:var(--shadow);font-size:13px;line-height:1.65;color:var(--text-2);">
+          </div>
+        </div>
+      </div>
     </div><!-- /screen-stage -->
 
     <!-- Interactive AI Quick Assist Tray (toggled from center AI Chat orb) -->
@@ -1531,8 +1563,8 @@
   <!-- Removed floating dot-switcher — it broke mobile UX -->
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script type="module" src="auth/supabase-session.js"></script>
-  <script defer src="app.js"></script>
+  <script type="module" src="auth/supabase-session.js?v=17"></script>
+  <script defer src="app.js?v=17"></script>
   <script>
     // Unregister stale local SW caches during localhost dev; register SW in production
     if ('serviceWorker' in navigator) {

@@ -11,7 +11,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
     rel="stylesheet">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=17">
   <style>
     @media (max-width: 540px) {
 
@@ -488,9 +488,24 @@
         style="padding:0 26px 22px;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--text-muted);">
         <a href="index.html" style="color:var(--text-muted);text-decoration:none;">← Back to app</a>
         <div style="display:flex;gap:12px;">
-          <a href="privacy.html" style="color:var(--text-muted);text-decoration:none;">Privacy</a>
-          <a href="terms.html" style="color:var(--text-muted);text-decoration:none;">Terms</a>
+          <button type="button" onclick="openAuthLegal('privacy')"
+            style="background:none;border:none;padding:0;font-size:12px;color:var(--text-muted);cursor:pointer;font-family:inherit;">Privacy</button>
+          <button type="button" onclick="openAuthLegal('terms')"
+            style="background:none;border:none;padding:0;font-size:12px;color:var(--text-muted);cursor:pointer;font-family:inherit;">Terms</button>
         </div>
+      </div>
+    </div>
+
+    <!-- IN-PAGE LEGAL OVERLAY (keeps user inside auth view) -->
+    <div id="auth-legal-modal" onclick="if(event.target===this) closeAuthLegal()"
+      style="display:none;position:absolute;inset:0;background:rgba(16,34,24,0.45);backdrop-filter:blur(6px);z-index:50;padding:24px 18px;align-items:center;justify-content:center;">
+      <div style="width:100%;max-height:80%;background:var(--white);border-radius:20px;box-shadow:var(--shadow-md);display:flex;flex-direction:column;overflow:hidden;">
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--border);">
+          <strong id="auth-legal-title" style="font-size:15px;color:var(--dark);">Privacy Policy</strong>
+          <button type="button" onclick="closeAuthLegal()"
+            style="background:none;border:none;font-size:18px;color:var(--text-muted);cursor:pointer;line-height:1;">×</button>
+        </div>
+        <div id="auth-legal-body" style="padding:16px 18px;overflow-y:auto;font-size:12.5px;line-height:1.65;color:var(--text-2);"></div>
       </div>
     </div>
 
@@ -536,8 +551,26 @@
 
   <!-- Supabase JS v2 CDN (No Backend Required) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script type="module" src="auth/supabase-auth.js"></script>
+  <script type="module" src="auth/supabase-auth.js?v=17"></script>
   <script>
+    function openAuthLegal(kind) {
+      const modal = document.getElementById('auth-legal-modal');
+      const title = document.getElementById('auth-legal-title');
+      const body  = document.getElementById('auth-legal-body');
+      if (!modal || !title || !body) return;
+      if (kind === 'terms') {
+        title.textContent = 'Terms & Conditions';
+        body.innerHTML = '<p style="margin-bottom:10px;"><strong>Memory</strong> stores only memories you explicitly approve in your Review Queue or inline drafts.</p><p style="margin-bottom:10px;">You can pause, edit, or delete any saved memory or wipe all memories at any time.</p><p>Authentication runs via JWT sessions and Row-Level Security so each account stays strictly isolated.</p>';
+      } else {
+        title.textContent = 'Privacy Policy';
+        body.innerHTML = '<p style="margin-bottom:10px;"><strong>Your memories belong to you.</strong> Nothing is saved silently without your approval.</p><p style="margin-bottom:10px;">Sensitive details are auto-masked when enabled in Privacy Center, and disabled Context Rooms are excluded from AI prompts.</p><p>Passwords are never stored in plain text; authentication uses Supabase Auth with JWTs.</p>';
+      }
+      modal.style.display = 'flex';
+    }
+    function closeAuthLegal() {
+      const modal = document.getElementById('auth-legal-modal');
+      if (modal) modal.style.display = 'none';
+    }
     if ('serviceWorker' in navigator && ['localhost', '127.0.0.1'].includes(location.hostname)) {
       navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(r => r.unregister()));
       if (window.caches) caches.keys().then(keys => keys.forEach(k => caches.delete(k)));

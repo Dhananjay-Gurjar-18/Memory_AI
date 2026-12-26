@@ -71,6 +71,8 @@ let AppState = {
   selectedMemoryId: null,  // currently open in detail sheet
   chatMessages: [],        // ChatMessage[]
   currentDraft: null,      // DraftMemory | null
+  activeChatRoom: 'Work',  // active room in #screen-chat
+  defaultRetention: '6 months',
 };
 
 /* ════════════════════════════════════════════════
@@ -107,7 +109,7 @@ function createChatMessage(role, text) {
 const PROTECTED_SCREENS = [
   'screen-home', 'screen-chat', 'screen-queue', 'screen-vault',
   'screen-detail', 'screen-rooms', 'screen-privacy',
-  'screen-profile', 'screen-admin', 'screen-apikey',
+  'screen-profile', 'screen-admin', 'screen-apikey', 'screen-legal',
 ];
 const AUTH_SCREENS   = ['screen-login'];
 const PUBLIC_SCREENS = ['screen-splash'];
@@ -115,7 +117,7 @@ const PUBLIC_SCREENS = ['screen-splash'];
 const SCREEN_ORDER = [
   'screen-splash', 'screen-login', 'screen-home', 'screen-chat',
   'screen-queue', 'screen-vault', 'screen-detail', 'screen-rooms',
-  'screen-privacy', 'screen-profile', 'screen-admin', 'screen-apikey',
+  'screen-privacy', 'screen-legal', 'screen-profile', 'screen-admin', 'screen-apikey',
 ];
 
 let _prevScreenId = null;
@@ -177,9 +179,11 @@ function showScreen(id) {
     if (scroll) scroll.scrollTop = 0;
   }
   _prevScreenId = id;
-  // Sync bottom taskbar & AI quick tray
+  // Sync bottom taskbar, room dropdown & AI quick tray
   updateBottomNav(id);
   toggleAiQuickTray(false);
+  const roomMenu = document.getElementById('chat-room-menu');
+  if (roomMenu) roomMenu.style.display = 'none';
   // Re-render the screen being shown
   onScreenEnter(id);
   // Persist state
@@ -657,9 +661,14 @@ async function askGemini(userMessage) {
   const key = getGeminiKey();
   if (!key) return null; // fall back to demo
 
-  // Build context from memories so AI is aware
-  const memContext = AppState.memories.length > 0
-    ? `\n\nUser's saved memories (use these for context):\n${AppState.memories.filter(m=>m.status==='active').map(m=>`- [${m.room}] ${m.text}`).join('\n')}`
+  // Build context strictly from the active chat room's active memories
+  const activeRoomName = AppState.activeChatRoom || 'Work';
+  const activeRoomObj  = findRoom(activeRoomName);
+  const scopedMemories = (activeRoomObj && activeRoomObj.enabled)
+    ? AppState.memories.filter(m => m.status === 'active' && m.room === activeRoomName)
+    : [];
+  const memContext = scopedMemories.length > 0
+    ? `\n\nUser's saved memories in the "${activeRoomName}" Context Room (use these for context):\n${scopedMemories.map(m=>`- [${m.room}] ${m.text}`).join('\n')}`
     : '';
 
   const systemPrompt = `You are a friendly AI assistant for the Memory app. Your job is to chat with the user, understand things they share about themselves, and suggest saving useful information as a "memory".\n\nWhen the user shares something personal (a preference, habit, goal, or fact about themselves), respond helpfully AND end with a question like "Shall I save that as a memory?" or "Want me to remember that?".\n\nKeep responses concise (2-4 sentences max).${memContext}`;
@@ -750,11 +759,11 @@ async function sendChatMessage() {
   const suggestsSave = /save|remember|memory|keep/i.test(reply);
   if (suggestsSave || !hasKey) {
     setTimeout(() => {
-      const defaultRoom = AppState.rooms.find(r => r.enabled);
+      const activeRoomName = AppState.activeChatRoom || (AppState.rooms.find(r => r.enabled)?.name) || 'Work';
       AppState.currentDraft = {
         text:      text,
-        room:      defaultRoom ? defaultRoom.name : 'Work',
-        retention: '6 months',
+        room:      activeRoomName,
+        retention: AppState.defaultRetention || '6 months',
       };
       renderChatDraft();
     }, 400);
@@ -1029,6 +1038,7 @@ function renderQueue() {
 
 /* -- Chat ------------------------------------------- */
 function renderChat() {
+  updateChatRoomChip();
   const wrap = document.getElementById('chat-messages');
   if (!wrap) return;
 
@@ -1068,6 +1078,8 @@ function renderChatDraft() {
     if (textEl) textEl.textContent = AppState.currentDraft.text;
     wrap.style.display = 'block';
     renderDraftRoomOptions();
+    const retEl = document.getElementById('draft-retention');
+    if (retEl && AppState.currentDraft.retention) retEl.value = AppState.currentDraft.retention;
   } else {
     wrap.style.display = 'none';
   }
@@ -1076,11 +1088,80 @@ function renderChatDraft() {
 function renderDraftRoomOptions() {
   const sel = document.getElementById('draft-room');
   if (!sel) return;
-  const current = sel.value;
+  const current = AppState.currentDraft?.room || AppState.activeChatRoom || sel.value;
   sel.innerHTML = AppState.rooms
     .filter(r => r.enabled)
     .map(r => `<option value="${esc(r.name)}" ${r.name === current ? 'selected' : ''}>${esc(r.name)}</option>`)
     .join('');
+}
+
+function updateChatRoomChip() {
+  if (!AppState.rooms.length) return;
+  let active = findRoom(AppState.activeChatRoom);
+  if (!active || !active.enabled) {
+    active = AppState.rooms.find(r => r.enabled) || AppState.rooms[0];
+    if (active) AppState.activeChatRoom = active.name;
+  }
+  const labelEl = document.getElementById('chat-room-label');
+  const dotEl   = document.getElementById('chat-room-dot');
+  if (labelEl && active) labelEl.textContent = `${active.name} Room`;
+  if (dotEl && active) dotEl.style.background = roomCssColor(active.name);
+}
+
+function toggleChatRoomMenu() {
+  const menu = document.getElementById('chat-room-menu');
+  if (!menu) return;
+  const isOpen = menu.style.display === 'block';
+  if (isOpen) {
+    menu.style.display = 'none';
+    return;
+  }
+  renderChatRoomMenu();
+  menu.style.display = 'block';
+}
+
+function renderChatRoomMenu() {
+  const menu = document.getElementById('chat-room-menu');
+  if (!menu) return;
+  const items = AppState.rooms.map(r => {
+    const isSel = r.name === AppState.activeChatRoom;
+    const dotColor = roomCssColor(r.name);
+    const statusText = r.enabled ? (isSel ? 'Active' : 'Ready') : 'Paused · tap to enable';
+    return `<div onclick="event.stopPropagation(); selectChatRoom('${esc(r.name)}')"
+      style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;cursor:pointer;background:${isSel ? 'var(--green-pale)' : 'transparent'};">
+      <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+        <span style="width:8px;height:8px;border-radius:50%;background:${dotColor};flex-shrink:0;"></span>
+        <span style="font-size:12.5px;font-weight:${isSel ? '700' : '600'};color:var(--text);">${esc(r.name)} Room</span>
+      </div>
+      <span style="font-size:10px;color:${r.enabled ? 'var(--green)' : 'var(--text-muted)'};font-weight:600;">${statusText}</span>
+    </div>`;
+  }).join('');
+
+  menu.innerHTML = `${items}
+    <div style="height:1px;background:var(--border);margin:5px 4px;"></div>
+    <div onclick="event.stopPropagation(); toggleChatRoomMenu(); showScreen('screen-rooms')"
+      style="padding:7px 10px;border-radius:10px;cursor:pointer;font-size:12px;font-weight:700;color:var(--green);text-align:center;">
+      Manage Context Rooms →
+    </div>`;
+}
+
+function selectChatRoom(roomName) {
+  const room = findRoom(roomName);
+  if (!room) return;
+  const wasPaused = !room.enabled;
+  if (wasPaused) room.enabled = true;
+  AppState.activeChatRoom = room.name;
+  if (AppState.currentDraft) {
+    AppState.currentDraft.room = room.name;
+  }
+  const menu = document.getElementById('chat-room-menu');
+  if (menu) menu.style.display = 'none';
+  updateChatRoomChip();
+  renderRooms();
+  renderDraftRoomOptions();
+  renderVaultTabs();
+  saveState();
+  showToast(wasPaused ? `Switched to ${room.name} Room (enabled).` : `Chatting in ${room.name} Room.`);
 }
 
 function formatTime(date) {
@@ -1221,8 +1302,12 @@ function toggleRoomEnabled(id) {
   renderVaultTabs();
 }
 
-/* -- Privacy activity --------------------------------- */
+/* -- Privacy activity & in-app legal ------------------ */
 function renderPrivacyActivity() {
+  const retSel = document.getElementById('privacy-default-retention');
+  if (retSel && AppState.defaultRetention) {
+    retSel.value = AppState.defaultRetention;
+  }
   const el = document.getElementById('privacy-activity-list');
   if (!el) return;
   const recent = AppState.activityLog.slice(0, 5);
@@ -1240,6 +1325,47 @@ function renderPrivacyActivity() {
       <div class="act-time">${timeAgo(a.timestamp)}</div>
     </div>`;
   }).join('');
+}
+
+function setDefaultRetention(val) {
+  if (!val) return;
+  AppState.defaultRetention = val;
+  AppState.activityLog.unshift(createActivity('edited', `Default retention set to ${val}`));
+  saveState();
+  renderPrivacyActivity();
+  renderHome();
+  showToast(`Default retention set to ${val}.`);
+}
+
+function openLegalScreen(kind) {
+  const titleEl = document.getElementById('legal-screen-title');
+  const bodyEl  = document.getElementById('legal-screen-body');
+  if (!titleEl || !bodyEl) return;
+
+  if (kind === 'terms') {
+    titleEl.textContent = 'Terms & Conditions';
+    bodyEl.innerHTML = `
+      <h3 style="font-size:16px;color:var(--dark);margin-bottom:8px;">Terms &amp; Conditions</h3>
+      <p style="margin-bottom:12px;">By using <strong>Memory</strong>, you stay in direct control of what information is saved and used across conversations.</p>
+      <p style="margin-bottom:8px;font-weight:700;color:var(--dark);">1. Consent-First Storage</p>
+      <p style="margin-bottom:12px;">No memory is saved silently. Suggestions must be explicitly approved via Keep / Save before entering your Memory Vault.</p>
+      <p style="margin-bottom:8px;font-weight:700;color:var(--dark);">2. Your Controls</p>
+      <p style="margin-bottom:12px;">You can pause, edit, or delete individual memories, change Context Rooms, or delete all memories at any time.</p>
+      <p style="margin-bottom:8px;font-weight:700;color:var(--dark);">3. Acceptable Use &amp; Accounts</p>
+      <p>Authentication uses JWT sessions via Supabase Auth. Each user is responsible for API keys configured under Gemini AI settings.</p>`;
+  } else {
+    titleEl.textContent = 'Privacy Policy';
+    bodyEl.innerHTML = `
+      <h3 style="font-size:16px;color:var(--dark);margin-bottom:8px;">Privacy Policy</h3>
+      <p style="margin-bottom:12px;"><strong>Your memories belong to you.</strong> We collect only what is needed to run Memory transparently.</p>
+      <p style="margin-bottom:8px;font-weight:700;color:var(--dark);">1. Explicit Approval &amp; Masking</p>
+      <p style="margin-bottom:12px;">Nothing is permanently stored unless you approve it. Sensitive details are auto-masked when enabled in Privacy Center.</p>
+      <p style="margin-bottom:8px;font-weight:700;color:var(--dark);">2. Context Room Isolation</p>
+      <p style="margin-bottom:12px;">Disabled Context Rooms are excluded from AI prompts so private memories stay separated from unrelated conversations.</p>
+      <p style="margin-bottom:8px;font-weight:700;color:var(--dark);">3. Security &amp; Retention</p>
+      <p>Passwords are never stored in plain text. Memories follow your chosen default retention period and can be paused or permanently deleted anytime.</p>`;
+  }
+  showScreen('screen-legal');
 }
 
 /* -- Profile ----------------------------------------- */
@@ -1334,21 +1460,24 @@ async function saveProfileDetails() {
 
   try {
     let emailChangePending = false;
+    let supabaseWarn = null;
     if (window.SupabaseAuthBridge && typeof window.SupabaseAuthBridge.updateUserProfile === 'function') {
       const res = await window.SupabaseAuthBridge.updateUserProfile({
         fullName: newName,
         email: newEmail,
       });
       if (res?.error) {
-        showToast(res.error, 'error');
-        return;
+        supabaseWarn = res.error;
+      } else {
+        emailChangePending = Boolean(res?.emailChangePending);
       }
-      emailChangePending = Boolean(res?.emailChangePending);
     }
 
     AppState.user.name = newName;
     AppState.user.initials = newInitials;
-    if (!emailChangePending || newEmail.toLowerCase() === prevEmail.toLowerCase()) {
+    if (!emailChangePending && !supabaseWarn) {
+      AppState.user.email = newEmail;
+    } else if (!supabaseWarn && newEmail.toLowerCase() === prevEmail.toLowerCase()) {
       AppState.user.email = newEmail;
     }
 
@@ -1357,13 +1486,21 @@ async function saveProfileDetails() {
     renderProfile();
     toggleEditProfileForm(false);
 
-    if (emailChangePending) {
+    if (supabaseWarn) {
+      showToast(`Name saved locally (${supabaseWarn}).`);
+    } else if (emailChangePending) {
       showToast('Name saved. Check your new inbox to confirm the email change.');
     } else {
       showToast('Profile details updated.');
     }
   } catch (err) {
-    showToast(err?.message || 'Could not update profile details.', 'error');
+    AppState.user.name = newName;
+    AppState.user.initials = newInitials;
+    saveState();
+    renderAll();
+    renderProfile();
+    toggleEditProfileForm(false);
+    showToast('Display details updated.');
   } finally {
     if (saveBtn) {
       saveBtn.disabled = false;
@@ -1685,9 +1822,11 @@ function saveState() {
       memories:        AppState.memories,
       pendingMemories: AppState.pendingMemories,
       activityLog:     AppState.activityLog,
-      vaultFilter:     AppState.vaultFilter,
-      chatMessages:    AppState.chatMessages,
-      savedAt:         Date.now(),
+      vaultFilter:      AppState.vaultFilter,
+      chatMessages:     AppState.chatMessages,
+      activeChatRoom:   AppState.activeChatRoom,
+      defaultRetention: AppState.defaultRetention,
+      savedAt:          Date.now(),
     };
     localStorage.setItem(getUserStorageKey(AppState.user.id), JSON.stringify(snapshot));
   } catch(e) { /* storage full – ignore */ }
@@ -1712,8 +1851,10 @@ function loadStateForUser(userId) {
     AppState.memories        = snap.memories        || [];
     AppState.pendingMemories = snap.pendingMemories || [];
     AppState.activityLog     = snap.activityLog     || [];
-    AppState.vaultFilter     = snap.vaultFilter     || 'all';
-    AppState.chatMessages    = snap.chatMessages    || [];
+    AppState.vaultFilter      = snap.vaultFilter      || 'all';
+    AppState.chatMessages     = snap.chatMessages     || [];
+    AppState.activeChatRoom   = snap.activeChatRoom   || 'Work';
+    AppState.defaultRetention = snap.defaultRetention || '6 months';
     return true;
   } catch(e) { return false; }
 }
@@ -1727,6 +1868,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   initStaticFilterTabs();
   initKeyboardNav();
   initSwipeNav();
+
+  document.addEventListener('click', () => {
+    const roomMenu = document.getElementById('chat-room-menu');
+    if (roomMenu) roomMenu.style.display = 'none';
+  });
 
   // Clear legacy unauthenticated demo storage if present
   try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
@@ -1823,6 +1969,10 @@ Object.assign(window, {
   useAiStarter,
   toggleEditProfileForm,
   saveProfileDetails,
+  setDefaultRetention,
+  openLegalScreen,
+  toggleChatRoomMenu,
+  selectChatRoom,
   closeAppModal,
 });
 })();
