@@ -1,5 +1,5 @@
-/* Memory App — Service Worker v13 */
-const CACHE = 'memory-v13';
+/* Memory App — Service Worker v16 */
+const CACHE = 'memory-v16';
 const ASSETS = [
   './',
   './index.html',
@@ -33,12 +33,15 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || !e.request.url.startsWith(self.location.origin)) {
     return;
   }
+  if (self.location.hostname === 'localhost' || self.location.hostname === '127.0.0.1') {
+    return;
+  }
   const reqUrl = new URL(e.request.url);
   if (reqUrl.searchParams.has('code') || reqUrl.searchParams.has('token_hash') || reqUrl.searchParams.has('error')) {
     return;
   }
   e.respondWith(
-    fetch(e.request)
+    fetch(e.request, { cache: 'no-cache' })
       .then(res => {
         const copy = res.clone();
         caches.open(CACHE).then(c => c.put(e.request, copy));

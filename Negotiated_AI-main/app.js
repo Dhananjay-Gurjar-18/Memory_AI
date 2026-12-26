@@ -25,6 +25,8 @@
 ════════════════════════════════════════════════ */
 const MAX_MEMORIES = 10;
 const MAX_ROOMS    = 6;
+const ADMIN_PASS   = 'team-mark';
+let _adminUnlocked = false;
 
 /* Default rooms created with every new account */
 const DEFAULT_ROOMS = [
@@ -125,6 +127,10 @@ function showScreen(id) {
   }
   if (AUTH_SCREENS.includes(id) && AppState.isAuthenticated) {
     showScreen('screen-home'); return;
+  }
+  if (id === 'screen-admin' && !_adminUnlocked) {
+    promptAdminAccess();
+    return;
   }
   if (_prevScreenId === id) return;
 
@@ -370,6 +376,7 @@ function hydrateSessionFromSupabase(session) {
 }
 
 function resetAppState() {
+  _adminUnlocked            = false;
   AppState.isAuthenticated  = false;
   AppState.user             = null;
   AppState.rooms            = [];
@@ -1260,6 +1267,111 @@ function renderProfile() {
   }
 }
 
+function promptAdminAccess() {
+  showAppModal({
+    title: 'Admin Access',
+    message: 'Enter the admin password to open Admin Panel.',
+    secretInput: true,
+    placeholder: 'Enter admin password',
+    confirmText: 'Unlock Admin',
+    onConfirm: pass => {
+      if ((pass || '').trim() === ADMIN_PASS) {
+        _adminUnlocked = true;
+        showToast('Admin access unlocked.');
+        showScreen('screen-admin');
+      } else {
+        _adminUnlocked = false;
+        showToast('Incorrect admin password.', 'error');
+      }
+    },
+  });
+}
+
+function toggleEditProfileForm(focusField) {
+  const card = document.getElementById('edit-profile-card');
+  if (!card) return;
+  const isOpen = card.style.display !== 'none';
+  const nextOpen = focusField === false ? false : (focusField ? true : !isOpen);
+  card.style.display = nextOpen ? 'block' : 'none';
+  if (nextOpen && AppState.user) {
+    const nameEl = document.getElementById('edit-profile-name');
+    const emailEl = document.getElementById('edit-profile-email');
+    if (nameEl) nameEl.value = AppState.user.name || '';
+    if (emailEl) emailEl.value = AppState.user.email || '';
+    setTimeout(() => {
+      if (focusField === 'email' && emailEl) emailEl.focus();
+      else if (nameEl) nameEl.focus();
+    }, 40);
+  }
+}
+
+async function saveProfileDetails() {
+  if (!AppState.user) return;
+  const nameEl  = document.getElementById('edit-profile-name');
+  const emailEl = document.getElementById('edit-profile-email');
+  const saveBtn = document.getElementById('save-profile-btn');
+
+  const newName  = (nameEl?.value || '').trim();
+  const newEmail = (emailEl?.value || '').trim();
+
+  if (!newName) {
+    showToast('Please enter your name.', 'error');
+    return;
+  }
+  if (!newEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) {
+    showToast('Please enter a valid email address.', 'error');
+    return;
+  }
+
+  const prevEmail = AppState.user.email || '';
+  const words = newName.split(/\s+/).filter(Boolean);
+  const newInitials = words.slice(0, 2).map(w => w.charAt(0).toUpperCase()).join('') || newName.charAt(0).toUpperCase();
+
+  if (saveBtn) {
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'Saving...';
+  }
+
+  try {
+    let emailChangePending = false;
+    if (window.SupabaseAuthBridge && typeof window.SupabaseAuthBridge.updateUserProfile === 'function') {
+      const res = await window.SupabaseAuthBridge.updateUserProfile({
+        fullName: newName,
+        email: newEmail,
+      });
+      if (res?.error) {
+        showToast(res.error, 'error');
+        return;
+      }
+      emailChangePending = Boolean(res?.emailChangePending);
+    }
+
+    AppState.user.name = newName;
+    AppState.user.initials = newInitials;
+    if (!emailChangePending || newEmail.toLowerCase() === prevEmail.toLowerCase()) {
+      AppState.user.email = newEmail;
+    }
+
+    saveState();
+    renderAll();
+    renderProfile();
+    toggleEditProfileForm(false);
+
+    if (emailChangePending) {
+      showToast('Name saved. Check your new inbox to confirm the email change.');
+    } else {
+      showToast('Profile details updated.');
+    }
+  } catch (err) {
+    showToast(err?.message || 'Could not update profile details.', 'error');
+  } finally {
+    if (saveBtn) {
+      saveBtn.disabled = false;
+      saveBtn.textContent = 'Save changes';
+    }
+  }
+}
+
 /* -- Detail ------------------------------------------ */
 function openDetail(id) {
   AppState.selectedMemoryId = id;
@@ -1415,31 +1527,49 @@ function showToast(message, type) {
   }, 2800);
 }
 
-function showAppModal({ title, message, inputValue, confirmText, danger, onConfirm }) {
+function showAppModal({ title, message, inputValue, secretInput, placeholder, confirmText, danger, onConfirm }) {
   const backdrop = document.getElementById('app-modal');
   const titleEl = document.getElementById('app-modal-title');
   const msgEl = document.getElementById('app-modal-msg');
   const inputEl = document.getElementById('app-modal-input');
+  const secretEl = document.getElementById('app-modal-secret');
   const confirmBtn = document.getElementById('app-modal-confirm');
   if (!backdrop || !titleEl || !msgEl || !inputEl || !confirmBtn) return;
 
   titleEl.textContent = title || '';
   msgEl.textContent = message || '';
 
-  const hasInput = typeof inputValue === 'string';
-  inputEl.style.display = hasInput ? 'block' : 'none';
-  inputEl.value = hasInput ? inputValue : '';
+  const useSecret = Boolean(secretInput) && Boolean(secretEl);
+  const useText   = !useSecret && typeof inputValue === 'string';
+
+  inputEl.style.display = useText ? 'block' : 'none';
+  inputEl.value = useText ? inputValue : '';
+
+  if (secretEl) {
+    secretEl.style.display = useSecret ? 'block' : 'none';
+    secretEl.value = '';
+    secretEl.placeholder = placeholder || '';
+    secretEl.onkeydown = useSecret
+      ? e => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            confirmBtn.click();
+          }
+        }
+      : null;
+  }
 
   confirmBtn.textContent = confirmText || 'Confirm';
   confirmBtn.className = `btn ${danger ? 'btn-danger' : 'btn-primary'}`;
   confirmBtn.onclick = () => {
-    const val = hasInput ? inputEl.value : undefined;
+    const val = useSecret ? secretEl.value : (useText ? inputEl.value : undefined);
     closeAppModal();
     if (typeof onConfirm === 'function') onConfirm(val);
   };
 
   backdrop.classList.add('open');
-  if (hasInput) setTimeout(() => inputEl.focus(), 50);
+  if (useSecret) setTimeout(() => secretEl.focus(), 50);
+  else if (useText) setTimeout(() => inputEl.focus(), 50);
 }
 
 function closeAppModal() {
@@ -1546,6 +1676,11 @@ function saveState() {
   if (!AppState.isAuthenticated || !AppState.user?.id) return;
   try {
     const snapshot = {
+      userProfile: AppState.user ? {
+        name: AppState.user.name,
+        initials: AppState.user.initials,
+        email: AppState.user.email,
+      } : null,
       rooms:           AppState.rooms,
       memories:        AppState.memories,
       pendingMemories: AppState.pendingMemories,
@@ -1567,6 +1702,11 @@ function loadStateForUser(userId) {
     if (Date.now() - snap.savedAt > 30 * 24 * 60 * 60 * 1000) {
       localStorage.removeItem(getUserStorageKey(userId));
       return false;
+    }
+    if (snap.userProfile && AppState.user) {
+      if (snap.userProfile.name) AppState.user.name = snap.userProfile.name;
+      if (snap.userProfile.initials) AppState.user.initials = snap.userProfile.initials;
+      if (!AppState.user.email && snap.userProfile.email) AppState.user.email = snap.userProfile.email;
     }
     AppState.rooms           = snap.rooms           || [];
     AppState.memories        = snap.memories        || [];
@@ -1681,6 +1821,8 @@ Object.assign(window, {
   handleCenterAiTap,
   toggleAiQuickTray,
   useAiStarter,
+  toggleEditProfileForm,
+  saveProfileDetails,
   closeAppModal,
 });
 })();

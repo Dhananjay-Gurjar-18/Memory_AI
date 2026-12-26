@@ -60,6 +60,36 @@ window.SupabaseAuthBridge = Object.freeze({
     await client.auth.signOut();
   },
 
+  async updateUserProfile({ fullName, email }) {
+    const client = getClient();
+    if (!client) {
+      return { user: null, emailChangePending: false, error: 'Authentication service is not configured.' };
+    }
+    const { data: sessionData } = await client.auth.getSession();
+    const currentEmail = sessionData?.session?.user?.email || '';
+    const payload = {};
+    if (typeof fullName === 'string' && fullName.trim()) {
+      payload.data = { full_name: fullName.trim() };
+    }
+    const normalizedEmail = typeof email === 'string' ? email.trim() : '';
+    const emailChanged = Boolean(normalizedEmail && normalizedEmail.toLowerCase() !== currentEmail.toLowerCase());
+    if (emailChanged) {
+      payload.email = normalizedEmail;
+    }
+    if (!payload.data && !payload.email) {
+      return { user: sessionData?.session?.user || null, emailChangePending: false, error: null };
+    }
+    const { data, error } = await client.auth.updateUser(payload);
+    if (error) {
+      return { user: null, emailChangePending: false, error: error.message };
+    }
+    return {
+      user: data?.user || null,
+      emailChangePending: emailChanged,
+      error: null,
+    };
+  },
+
   onAuthStateChange(handler) {
     const client = getClient();
     if (!client || typeof handler !== 'function') return null;
