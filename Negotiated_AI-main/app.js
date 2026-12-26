@@ -182,6 +182,7 @@ function showScreen(id) {
   // Sync bottom taskbar, room dropdown & AI quick tray
   updateBottomNav(id);
   toggleAiQuickTray(false);
+  if (id !== 'screen-chat') document.body.classList.remove('chat-typing');
   const roomMenu = document.getElementById('chat-room-menu');
   if (roomMenu) roomMenu.style.display = 'none';
   // Re-render the screen being shown
@@ -1103,9 +1104,7 @@ function updateChatRoomChip() {
     if (active) AppState.activeChatRoom = active.name;
   }
   const labelEl = document.getElementById('chat-room-label');
-  const dotEl   = document.getElementById('chat-room-dot');
   if (labelEl && active) labelEl.textContent = `${active.name} Room`;
-  if (dotEl && active) dotEl.style.background = roomCssColor(active.name);
 }
 
 function toggleChatRoomMenu() {
@@ -1868,6 +1867,32 @@ document.addEventListener('DOMContentLoaded', async () => {
   initStaticFilterTabs();
   initKeyboardNav();
   initSwipeNav();
+
+  // Smooth mobile phone keyboard handling inside #screen-chat
+  const chatInputEl = document.getElementById('chat-input');
+  let chatBlurTimer = null;
+  if (chatInputEl) {
+    chatInputEl.addEventListener('focus', () => {
+      clearTimeout(chatBlurTimer);
+      document.body.classList.add('chat-typing');
+      const wrap = document.getElementById('chat-messages-wrap');
+      if (wrap) setTimeout(() => { wrap.scrollTop = wrap.scrollHeight; }, 120);
+    });
+    chatInputEl.addEventListener('blur', () => {
+      chatBlurTimer = setTimeout(() => {
+        document.body.classList.remove('chat-typing');
+      }, 180);
+    });
+  }
+  if (window.visualViewport) {
+    const syncViewportHeight = () => {
+      if (window.innerWidth <= 540) {
+        const phoneEl = document.querySelector('.phone');
+        if (phoneEl) phoneEl.style.height = `${window.visualViewport.height}px`;
+      }
+    };
+    window.visualViewport.addEventListener('resize', syncViewportHeight);
+  }
 
   document.addEventListener('click', () => {
     const roomMenu = document.getElementById('chat-room-menu');

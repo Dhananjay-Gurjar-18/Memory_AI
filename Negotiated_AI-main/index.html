@@ -21,7 +21,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
     rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=17">
+  <link rel="stylesheet" href="styles.css?v=18">
   <style>
     /* ── MICRO-ANIMATIONS ───────────────────────────── */
     @keyframes slideUp {
@@ -549,7 +549,7 @@
           </button>
           <div style="position:relative;">
             <div class="room-chip" id="chat-room-chip" onclick="event.stopPropagation(); toggleChatRoomMenu()">
-              <div class="dot" id="chat-room-dot"></div> <span id="chat-room-label">Work Room</span>
+              <span id="chat-room-label">Work Room</span>
               <svg viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2">
                 <use href="#ic-chevron-down" />
               </svg>
@@ -627,14 +627,14 @@
 
         <!-- Composer (uses native device/browser keyboard) -->
         <div class="composer">
-          <div class="composer-plus" onclick="toggleAiQuickTray()" title="AI Quick Actions">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2">
+          <button type="button" class="composer-plus" onmousedown="event.preventDefault()" onclick="toggleAiQuickTray()" title="AI Quick Actions">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2">
               <use href="#ic-sparkle" />
             </svg>
-          </div>
-          <input type="text" id="chat-input" class="composer-input"
-            placeholder="Ask AI or share something to remember...">
-          <button class="composer-send" onclick="sendChatMessage()" title="Send message">
+          </button>
+          <input type="text" id="chat-input" class="composer-input" enterkeyhint="send" autocomplete="off"
+            placeholder="Ask AI or share a memory...">
+          <button type="button" class="composer-send" onmousedown="event.preventDefault()" onclick="sendChatMessage()" title="Send message">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2">
               <use href="#ic-send" />
             </svg>
@@ -1563,8 +1563,8 @@
   <!-- Removed floating dot-switcher — it broke mobile UX -->
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script type="module" src="auth/supabase-session.js?v=17"></script>
-  <script defer src="app.js?v=17"></script>
+  <script type="module" src="auth/supabase-session.js?v=18"></script>
+  <script defer src="app.js?v=18"></script>
   <script>
     // Unregister stale local SW caches during localhost dev; register SW in production
     if ('serviceWorker' in navigator) {
